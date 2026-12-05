@@ -1,0 +1,9 @@
+{
+  "name": "Asia 2026/27",
+  "short_name": "Trip",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#E6E9E7",
+  "theme_color": "#161816",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
