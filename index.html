@@ -103,6 +103,12 @@ details > summary { display: flex; align-items: center; min-height: 44px; paddin
 .day-entry > .band { margin: 0.5rem 0 1.5rem; }
 .today-marker { margin-right: 0.5rem; padding: 0.1rem 0.4rem; color: var(--ground); background: var(--ink); }
 .over { font-size: 1.5rem; font-weight: 800; }
+.more-group { margin-top: 3rem; border-bottom: 2px solid var(--ink); }
+.more-group > .more { margin-top: 0; border-top: 2px solid var(--ink); }
+.more > summary { font-size: 1.15rem; }
+.more[open] > summary { margin-bottom: 0.5rem; }
+.notion-link { margin: 1rem 0; }
+.notion-link a { display: inline-block; padding: 0.6rem 0; font-weight: 700; }
 
 footer { margin-top: 4rem; padding-bottom: 3rem; display: grid; gap: 1rem; justify-items: start; }
 </style>
@@ -345,6 +351,11 @@ function renderCountryInfo(country, alwaysNumbers) {
   );
 }
 
+function renderNotionLink(url) {
+  if (!url) return ""; // empty string, because Node.append(null) would print "null"
+  return el("p", { className: "notion-link" }, safeLink("Full planning in Notion", url));
+}
+
 function renderSection(headingText, ...children) {
   const headingId = nextId("section-heading");
   return el("section", { attrs: { "aria-labelledby": headingId } },
@@ -353,8 +364,9 @@ function renderSection(headingText, ...children) {
   );
 }
 
+// Collapsed by default: the start page shows only the day you are on, everything else is one tap away.
 function renderAllDays(days, todayIndex) {
-  const section = renderSection("All days");
+  const section = el("details", { className: "more" }, el("summary", { text: "All days" }));
   let currentCountry = null;
   let group = null;
   days.forEach((day, index) => {
@@ -372,8 +384,6 @@ function renderAllDays(days, todayIndex) {
     let rendered = false;
     const renderOnce = () => { if (entry.open && !rendered) { rendered = true; entry.append(renderBand(day)); } };
     entry.addEventListener("toggle", renderOnce);
-    if (isToday) entry.open = true;
-    renderOnce();
     group.append(entry);
   });
   return section;
@@ -423,25 +433,31 @@ function renderApp(trip) {
   strip.style.background = stripLook.color;
   strip.style.color = readableTextColorOn(stripLook.color);
   const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  strip.onclick = () => document.getElementById("today-band").scrollIntoView({ behavior: prefersReducedMotion.matches ? "auto" : "smooth", block: "start" });
+  strip.onclick = () => content.scrollIntoView({ behavior: prefersReducedMotion.matches ? "auto" : "smooth", block: "start" });
 
-  if (where.state === "before" && where.index === 0) content.append(renderSection("Before you go", renderChecklist(trip.before)));
-  if (where.state === "over") content.append(el("p", { className: "over", text: "The trip is over." }));
-  const focusHeading = where.state === "during" ? "Today"
-    : where.state === "over" ? "Last day"
-    : where.index === 0 ? "First day" : "Coming up";
-  content.append(renderSection(focusHeading, renderBand(focusDay, { isTodayAnchor: true })));
-
-  const nextDays = where.state === "over" ? [] : trip.days.slice(where.index + 1, where.index + 3);
-  if (nextDays.length) content.append(renderSection("Next", ...nextDays.map((day) => renderBand(day))));
-
-  content.append(renderSection(focusDay.country, renderCountryInfo(trip.countries[focusDay.country], trip.always)));
-  for (const [name, country] of Object.entries(trip.countries)) {
-    if (name === focusDay.country) continue;
-    content.append(el("details", {}, el("summary", { text: name }), renderCountryInfo(country, trip.always)));
+  // Before departure only the preparation is relevant; once travelling, only the current day.
+  const isBeforeDeparture = where.state === "before" && where.index === 0;
+  if (isBeforeDeparture) {
+    content.append(renderSection("Before you go", renderChecklist(trip.before), renderNotionLink(trip.notion)));
+  } else if (where.state === "over") {
+    content.append(el("p", { className: "over", text: "The trip is over." }));
+  } else {
+    content.append(renderSection(where.state === "during" ? "Today" : "Coming up", renderBand(focusDay, { isTodayAnchor: true })));
   }
 
-  content.append(renderAllDays(trip.days, where.state === "during" ? where.index : -1));
+  const more = el("div", { className: "more-group" });
+  more.append(renderAllDays(trip.days, where.state === "during" ? where.index : -1));
+  if (!isBeforeDeparture) {
+    more.append(el("details", { className: "more" },
+      el("summary", { text: `${focusDay.country}: entry, money, emergency` }),
+      renderCountryInfo(trip.countries[focusDay.country], trip.always)));
+  }
+  const otherCountries = Object.entries(trip.countries).filter(([name]) => isBeforeDeparture || name !== focusDay.country);
+  more.append(el("details", { className: "more" },
+    el("summary", { text: isBeforeDeparture ? "Countries: entry, money, emergency" : "Other countries" }),
+    ...otherCountries.map(([name, country]) => el("details", {}, el("summary", { text: name }), renderCountryInfo(country, trip.always)))));
+  if (!isBeforeDeparture) more.append(renderNotionLink(trip.notion));
+  content.append(more);
 
   const updatedText = trip.updated
     ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(trip.updated))
