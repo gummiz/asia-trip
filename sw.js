@@ -1,5 +1,6 @@
 // Service worker: app shell works offline, trip.enc.json is fresh when online and cached otherwise.
-const CACHE_NAME = "asia-trip-v1";
+// Bump on every change to index.html, otherwise phones keep serving the cached old shell
+const CACHE_NAME = "asia-trip-v2";
 const SHELL_FILES = ["./", "index.html", "manifest.webmanifest", "icon.svg"];
 
 self.addEventListener("install", (event) => {
