@@ -467,7 +467,12 @@ async function fetchEnvelope() {
 
 async function unlock(password, remember) {
   lockMessage.textContent = "";
-  // WebCrypto only exists in secure contexts; without this check file:// or plain http would look like a wrong password
+  // Browsers block fetching trip.enc.json from file:// (Chrome even counts file:// as secure), so name the real fix
+  if (location.protocol === "file:") {
+    lockMessage.textContent = "Open this page via its web address, not as a local file.";
+    return false;
+  }
+  // WebCrypto only exists in secure contexts; without this check plain http would look like a wrong password
   if (!window.isSecureContext) {
     lockMessage.textContent = "Open this page via https.";
     return false;
