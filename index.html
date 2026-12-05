@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asia 2026/27</title>
+<meta name="theme-color" content="#161816">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<!-- Single-file app: password-gated travel-day viewer. Decrypts trip.enc.json in the browser (mirror of scripts/crypt.mjs). -->
+<style>
+:root {
+  --ground: #E6E9E7;
+  --ink: #161816;
+  --muted: #4A4F4A;
+  --paper: #FFFFFF;
+  --strip-height: 44px;
+}
+* { box-sizing: border-box; }
+html { background: var(--ground); }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--ground);
+  font-family: -apple-system, "Segoe UI", "Noto Sans TC", "PingFang TC", sans-serif;
+  font-size: 1rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+a { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
+button { font: inherit; color: inherit; cursor: pointer; }
+h1, h2, h3, p, ol, ul { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+.page { max-width: 34rem; margin: 0 auto; padding: 0 1rem; }
+.muted { color: var(--muted); }
+.caps { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* Lock screen */
+.lock { min-height: 100vh; display: flex; align-items: center; }
+.lock form { width: 100%; display: grid; gap: 1rem; padding: 2rem 0; }
+.lock h1 { font-size: 2.25rem; font-weight: 800; letter-spacing: -0.02em; }
+.lock input[type="password"] { width: 100%; min-height: 48px; padding: 0 0.75rem; font: inherit; color: var(--ink); background: var(--paper); border: 3px solid var(--ink); border-radius: 0; }
+.remember { display: flex; align-items: center; gap: 0.75rem; min-height: 44px; }
+.remember input { width: 28px; height: 28px; accent-color: var(--ink); }
+.button { min-height: 48px; padding: 0 1.25rem; font-weight: 700; color: var(--ground); background: var(--ink); border: 3px solid var(--ink); border-radius: 0; }
+.button.plain { color: var(--ink); background: transparent; }
+.lock-message { min-height: 1.45em; font-weight: 700; }
+
+/* Top strip */
+.strip {
+  position: sticky; top: 0; z-index: 2;
+  display: block; width: 100%; height: var(--strip-height);
+  padding: 0 1rem; border: 0; border-radius: 0;
+  font-size: 0.9rem; font-weight: 700; letter-spacing: 0.04em; text-align: center;
+}
+.strip:focus-visible { outline-color: currentColor; outline-offset: -4px; }
+
+main section, main details { margin-top: 3rem; }
+main > .page > :first-child { margin-top: 2rem; }
+.section-heading { margin-bottom: 1rem; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.01em; }
+
+/* Day band: the rail is the day colour, every item is a stop on it */
+.band { --day: var(--ink); position: relative; padding-left: calc(14px + 1.5rem); scroll-margin-top: var(--strip-height); }
+.band::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 14px; background: var(--day); }
+.band-header { display: flex; align-items: flex-start; gap: 1rem; margin-bottom: 1rem; }
+.band-numeral { color: var(--numeral); font-size: clamp(5rem, 22vw, 9rem); font-weight: 800; letter-spacing: -0.04em; line-height: 0.9; font-variant-numeric: tabular-nums; }
+.band-meta { min-width: 0; padding-top: 0.4rem; display: grid; gap: 0.25rem; }
+.band-title { font-size: 1.35rem; font-weight: 800; line-height: 1.15; }
+.band-stay { margin-bottom: 1rem; }
+.items > li { position: relative; padding: 0 0 1.25rem; }
+/* stop centre sits on the rail centre (7px), independent of the stop size */
+.items > li::before { content: ""; position: absolute; left: calc(-14px - 1.5rem + 7px); top: 0.3rem; box-sizing: border-box; width: 22px; height: 22px; transform: translateX(-50%); background: var(--day); border: 2px solid var(--ground); }
+.item-time { display: block; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.item-title { font-weight: 700; }
+.item-zh { font-size: 1.4rem; margin-left: 0.5rem; }
+.item-text { margin-top: 0.25rem; }
+.item-links { margin-top: 0.25rem; display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.item-links a { display: inline-block; padding: 0.7rem 0; }
+.task { display: flex; align-items: flex-start; gap: 0.75rem; min-height: 44px; cursor: pointer; }
+.task input { flex: none; width: 28px; height: 28px; margin: 0; accent-color: var(--day); }
+.task input:checked + span .item-title { text-decoration: line-through; color: var(--muted); }
+
+/* Ticket */
+.ticket { padding: 1rem; background: var(--paper); border: 3px solid var(--ink); }
+.ticket-label { margin-bottom: 0.75rem; }
+.leg { display: flex; align-items: baseline; gap: 1rem; padding: 0.25rem 0; }
+.leg-time { min-width: 5.5rem; font-size: 2.25rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.leg-place { font-weight: 700; }
+.ticket-row { margin-top: 0.75rem; display: grid; gap: 0.1rem; }
+.ticket-value { font-size: 1.25rem; font-weight: 700; letter-spacing: 0.04em; }
+.copy { justify-self: start; min-height: 44px; padding: 0 1rem; font-weight: 700; background: transparent; border: 2px solid var(--ink); border-radius: 0; }
+
+/* Country info and all-days list */
+.country p + .caps, .country .caps { margin-top: 1rem; }
+.country .caps:first-of-type { margin-top: 0.5rem; }
+.emergency a { display: inline-block; padding: 0.6rem 0; font-weight: 700; }
+details > summary { display: flex; align-items: center; min-height: 44px; padding: 0.4rem 0; font-weight: 700; cursor: pointer; }
+.country-group { margin-top: 2rem; }
+.country-group h3 { margin-bottom: 0.25rem; }
+.day-entry { border-top: 2px solid var(--ink); }
+.day-entry > .band { margin: 0.5rem 0 1.5rem; }
+.today-marker { margin-right: 0.5rem; padding: 0.1rem 0.4rem; color: var(--ground); background: var(--ink); }
+.over { font-size: 1.5rem; font-weight: 800; }
+
+footer { margin-top: 4rem; padding-bottom: 3rem; display: grid; gap: 1rem; justify-items: start; }
+</style>
+</head>
+<body>
+
+<section class="lock" id="lock" aria-labelledby="lock-title">
+  <div class="page">
+    <form id="lock-form">
+      <h1 id="lock-title">Asia 2026/27</h1>
+      <label for="password-input" class="caps">Password</label>
+      <input id="password-input" type="password" autocomplete="current-password" required>
+      <label class="remember"><input id="remember-input" type="checkbox" checked> Remember on this device</label>
+      <button class="button" type="submit">Unlock</button>
+      <p class="lock-message" id="lock-message" role="alert"></p>
+    </form>
+  </div>
+</section>
+
+<div id="app" hidden>
+  <button class="strip" id="strip" type="button"></button>
+  <main><div class="page" id="content"></div></main>
+  <div class="page">
+    <footer>
+      <p class="muted" id="updated"></p>
+      <button class="button plain" id="lock-button" type="button">Lock</button>
+    </footer>
+  </div>
+</div>
+
+<script>
+// Mirrors scripts/crypt.mjs: PBKDF2-SHA256 -> AES-GCM 256.
+const ENCRYPTED_TRIP_URL = "trip.enc.json";
+const PASSWORD_STORAGE_KEY = "trip-password";
+const TASK_STORAGE_PREFIX = "trip-task-";
+const GROUND = "#E6E9E7";
+const INK = "#161816";
+const MINIMUM_NUMERAL_CONTRAST = 3;
+
+let uniqueIdCounter = 0;
+const nextId = (prefix) => `${prefix}-${++uniqueIdCounter}`;
+
+/* ---------- DOM helpers (textContent only, never innerHTML with data) ---------- */
+
+function el(tag, { className, text, attrs } = {}, ...children) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  if (attrs) for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+  node.append(...children.filter(Boolean));
+  return node;
+}
+
+// Only http(s) and tel: may become links; anything else in the data is dropped.
+function safeLink(label, url, className) {
+  let parsed;
+  try { parsed = new URL(url); } catch { return null; }
+  if (!["http:", "https:", "tel:"].includes(parsed.protocol)) return null;
+  const attrs = { href: url };
+  if (parsed.protocol !== "tel:") Object.assign(attrs, { target: "_blank", rel: "noopener noreferrer" });
+  return el("a", { text: label, attrs, className });
+}
+
+/* ---------- Colour and date helpers ---------- */
+
+function hexToRgb(hex) {
+  const value = parseInt(hex.slice(1), 16);
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+function relativeLuminance(hex) {
+  const [r, g, b] = hexToRgb(hex).map((channel) => {
+    const srgb = channel / 255;
+    return srgb <= 0.03928 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(hexA, hexB) {
+  const [lighter, darker] = [relativeLuminance(hexA), relativeLuminance(hexB)].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function mixHex(hexFrom, hexTo, amount) {
+  const from = hexToRgb(hexFrom);
+  const to = hexToRgb(hexTo);
+  return "#" + from.map((channel, index) => Math.round(channel + (to[index] - channel) * amount).toString(16).padStart(2, "0")).join("");
+}
+
+// Bright line colours (yellow, orange) vanish on the grey ground, so the big numeral gets darkened until it is readable.
+function readableNumeralColor(dayColor) {
+  for (let amount = 0; amount <= 1; amount += 0.05) {
+    const candidate = mixHex(dayColor, INK, amount);
+    if (contrastRatio(candidate, GROUND) >= MINIMUM_NUMERAL_CONTRAST) return candidate;
+  }
+  return INK;
+}
+
+function readableTextColorOn(backgroundHex) {
+  return contrastRatio("#FFFFFF", backgroundHex) >= contrastRatio(INK, backgroundHex) ? "#FFFFFF" : INK;
+}
+
+// Calendar dates are built in UTC so the viewer's own timezone can never shift the day.
+function parseCalendarDate(isoDate) {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+function formatShortDate(isoDate) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })
+      .formatToParts(parseCalendarDate(isoDate)).map((part) => [part.type, part.value]),
+  );
+  return `${parts.weekday} ${parts.day} ${parts.month}`;
+}
+
+function dateInTimezone(timeZone) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+const daysBetween = (fromIso, toIso) => Math.round((parseCalendarDate(toIso) - parseCalendarDate(fromIso)) / 86400000);
+
+/* ---------- Crypto ---------- */
+
+const base64ToBytes = (text) => Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
+
+async function decryptTrip(envelope, password) {
+  const baseKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey(
+    { name: "PBKDF2", hash: "SHA-256", salt: base64ToBytes(envelope.salt), iterations: envelope.iterations },
+    baseKey,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["decrypt"],
+  );
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: base64ToBytes(envelope.iv) }, key, base64ToBytes(envelope.data));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
+/* ---------- Components ---------- */
+
+function renderTicket(item) {
+  const legs = (item.legs || []).map((leg) => el("div", { className: "leg" },
+    el("span", { className: "leg-time", text: leg.time }),
+    el("span", {}, el("span", { className: "leg-place", text: leg.place }), leg.zh && el("span", { className: "item-zh", text: leg.zh })),
+  ));
+  const rows = (item.rows || []).map((row) => {
+    const rowNode = el("div", { className: "ticket-row" },
+      el("span", { className: "caps", text: row.label }),
+      el("span", { className: "ticket-value", text: row.value }),
+    );
+    if (row.copy) rowNode.append(renderCopyButton(row.value));
+    return rowNode;
+  });
+  return el("div", { className: "ticket" }, el("p", { className: "caps ticket-label", text: item.title }), ...legs, ...rows);
+}
+
+function renderCopyButton(value) {
+  const button = el("button", { className: "copy", text: "Copy", attrs: { type: "button" } });
+  let resetTimer;
+  button.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(value); } catch { return; }
+    button.textContent = "Copied";
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => { button.textContent = "Copy"; }, 2000);
+  });
+  return button;
+}
+
+function renderItemBody(item) {
+  return el("span", {},
+    item.time && el("span", { className: "item-time", text: item.time }),
+    el("span", { className: "item-title", text: item.title }),
+    item.zh && el("span", { className: "item-zh", text: item.zh }),
+  );
+}
+
+function renderItem(item) {
+  if (item.type === "ticket") return el("li", {}, renderTicket(item));
+
+  const links = (item.links || []).map((link) => safeLink(link.label, link.url)).filter(Boolean);
+  const extras = [
+    item.text && el("p", { className: "item-text", text: item.text }),
+    links.length && el("p", { className: "item-links" }, ...links),
+  ];
+
+  if (!item.task) return el("li", {}, renderItemBody(item), ...extras);
+
+  const checkbox = el("input", { attrs: { type: "checkbox" } });
+  const storageKey = item.id && TASK_STORAGE_PREFIX + item.id;
+  if (storageKey) {
+    checkbox.checked = localStorage.getItem(storageKey) === "1";
+    checkbox.addEventListener("change", () => localStorage.setItem(storageKey, checkbox.checked ? "1" : "0"));
+  }
+  const label = el("label", { className: "task" }, checkbox, renderItemBody(item));
+  return el("li", {}, label, ...extras);
+}
+
+function renderChecklist(items) {
+  return el("ol", { className: "items" }, ...items.map(renderItem));
+}
+
+function renderBand(day, { isTodayAnchor = false } = {}) {
+  const dayColor = day.color || INK;
+  const titleId = nextId("band-title");
+  const dayOfMonth = String(Number(day.date.slice(8)));
+
+  const subline = [day.place, day.line].filter(Boolean).join(" · ");
+  const header = el("header", { className: "band-header" },
+    el("span", { className: "band-numeral", text: dayOfMonth, attrs: { "aria-hidden": "true" } }),
+    el("div", { className: "band-meta" },
+      el("p", { className: "caps", text: formatShortDate(day.date) }),
+      el("h3", { className: "band-title", text: day.title, attrs: { id: titleId } }),
+      el("p", { text: subline }),
+    ),
+  );
+
+  const band = el("section", { className: "band", attrs: { "aria-labelledby": titleId } }, header);
+  band.style.setProperty("--day", dayColor);
+  band.style.setProperty("--numeral", readableNumeralColor(dayColor));
+  if (isTodayAnchor) band.id = "today-band";
+
+  if (day.stay) {
+    const mapsLink = safeLink("Open in Maps", day.stay.maps);
+    band.append(el("p", { className: "band-stay" }, `Stay: ${day.stay.name} `, mapsLink));
+  }
+  band.append(day.items.length ? renderChecklist(day.items) : el("p", { className: "muted", text: "Nothing planned yet." }));
+  return band;
+}
+
+function renderCountryInfo(country, alwaysNumbers) {
+  const emergencyLinks = [...country.emergency, ...alwaysNumbers].map((entry) => {
+    const link = safeLink(`${entry.label}: ${entry.number}`, `tel:${entry.number.replace(/\s/g, "")}`);
+    return el("li", {}, link);
+  });
+  return el("div", { className: "country" },
+    el("p", { className: "caps", text: "Entry" }), el("p", { text: country.entry }),
+    el("p", { className: "caps", text: "Money" }), el("p", { text: country.money }),
+    el("p", { className: "caps", text: "Emergency" }), el("ul", { className: "emergency" }, ...emergencyLinks),
+  );
+}
+
+function renderSection(headingText, ...children) {
+  const headingId = nextId("section-heading");
+  return el("section", { attrs: { "aria-labelledby": headingId } },
+    el("h2", { className: "section-heading", text: headingText, attrs: { id: headingId } }),
+    ...children,
+  );
+}
+
+function renderAllDays(days, todayIndex) {
+  const section = renderSection("All days");
+  let currentCountry = null;
+  let group = null;
+  days.forEach((day, index) => {
+    if (day.country !== currentCountry) {
+      currentCountry = day.country;
+      group = el("div", { className: "country-group" }, el("h3", { className: "caps", text: day.country }));
+      section.append(group);
+    }
+    const isToday = index === todayIndex;
+    const summaryParts = [formatShortDate(day.date), day.place, day.title].join(" · ");
+    const summary = el("summary", {}, isToday && el("span", { className: "caps today-marker", text: "Today" }), summaryParts);
+    const entry = el("details", { className: "day-entry" }, summary);
+
+    // Bands render on first open: 35 full bands up front would bloat the DOM for no reason.
+    let rendered = false;
+    const renderOnce = () => { if (entry.open && !rendered) { rendered = true; entry.append(renderBand(day)); } };
+    entry.addEventListener("toggle", renderOnce);
+    if (isToday) entry.open = true;
+    renderOnce();
+    group.append(entry);
+  });
+  return section;
+}
+
+/* ---------- Today logic ---------- */
+
+// Returns where the viewer is in the trip: on a day, before/between days, or after the last day.
+function locateToday(trip, dateOverride) {
+  let upcomingIndex = -1;
+  for (let index = 0; index < trip.days.length; index++) {
+    const day = trip.days[index];
+    const todayThere = dateOverride || dateInTimezone(trip.countries[day.country].timezone);
+    if (todayThere === day.date) return { state: "during", index, todayThere };
+    if (todayThere < day.date && upcomingIndex === -1) upcomingIndex = index;
+  }
+  if (upcomingIndex !== -1) {
+    const day = trip.days[upcomingIndex];
+    const todayThere = dateOverride || dateInTimezone(trip.countries[day.country].timezone);
+    return { state: "before", index: upcomingIndex, todayThere };
+  }
+  return { state: "over", index: trip.days.length - 1 };
+}
+
+function describeStrip(trip, location) {
+  const day = trip.days[location.index];
+  if (location.state === "during") return { label: `Today · ${formatShortDate(day.date)} · ${day.place}`, color: day.color || INK };
+  if (location.state === "before") {
+    const remaining = daysBetween(location.todayThere, day.date);
+    return { label: `${remaining} ${remaining === 1 ? "day" : "days"} until ${day.place}`, color: INK };
+  }
+  return { label: "Trip over", color: INK };
+}
+
+/* ---------- App ---------- */
+
+function renderApp(trip) {
+  const dateOverride = new URLSearchParams(location.search).get("date");
+  const where = locateToday(trip, /^\d{4}-\d{2}-\d{2}$/.test(dateOverride || "") ? dateOverride : null);
+  const focusDay = trip.days[where.index];
+  const content = document.getElementById("content");
+  content.replaceChildren();
+
+  const strip = document.getElementById("strip");
+  const stripLook = describeStrip(trip, where);
+  strip.textContent = stripLook.label;
+  strip.style.background = stripLook.color;
+  strip.style.color = readableTextColorOn(stripLook.color);
+  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  strip.onclick = () => document.getElementById("today-band").scrollIntoView({ behavior: prefersReducedMotion.matches ? "auto" : "smooth", block: "start" });
+
+  if (where.state === "before" && where.index === 0) content.append(renderSection("Before you go", renderChecklist(trip.before)));
+  if (where.state === "over") content.append(el("p", { className: "over", text: "The trip is over." }));
+  const focusHeading = where.state === "during" ? "Today"
+    : where.state === "over" ? "Last day"
+    : where.index === 0 ? "First day" : "Coming up";
+  content.append(renderSection(focusHeading, renderBand(focusDay, { isTodayAnchor: true })));
+
+  const nextDays = where.state === "over" ? [] : trip.days.slice(where.index + 1, where.index + 3);
+  if (nextDays.length) content.append(renderSection("Next", ...nextDays.map((day) => renderBand(day))));
+
+  content.append(renderSection(focusDay.country, renderCountryInfo(trip.countries[focusDay.country], trip.always)));
+  for (const [name, country] of Object.entries(trip.countries)) {
+    if (name === focusDay.country) continue;
+    content.append(el("details", {}, el("summary", { text: name }), renderCountryInfo(country, trip.always)));
+  }
+
+  content.append(renderAllDays(trip.days, where.state === "during" ? where.index : -1));
+
+  const updatedText = trip.updated
+    ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(trip.updated))
+    : "unknown";
+  document.getElementById("updated").textContent = `Updated ${updatedText}`;
+
+  document.title = trip.title;
+  document.getElementById("lock").hidden = true;
+  document.getElementById("app").hidden = false;
+}
+
+/* ---------- Lock screen ---------- */
+
+const lockMessage = document.getElementById("lock-message");
+const passwordInput = document.getElementById("password-input");
+const rememberInput = document.getElementById("remember-input");
+
+async function fetchEnvelope() {
+  const response = await fetch(ENCRYPTED_TRIP_URL, { cache: "no-cache" });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
+
+async function unlock(password, remember) {
+  lockMessage.textContent = "";
+  // WebCrypto only exists in secure contexts; without this check file:// or plain http would look like a wrong password
+  if (!window.isSecureContext) {
+    lockMessage.textContent = "Open this page via https.";
+    return false;
+  }
+  let envelope;
+  try {
+    envelope = await fetchEnvelope();
+  } catch {
+    lockMessage.textContent = "Can't load the plan. Check your connection.";
+    return false;
+  }
+  let trip;
+  try {
+    trip = await decryptTrip(envelope, password);
+  } catch {
+    lockMessage.textContent = "Wrong password.";
+    return false;
+  }
+  if (remember) localStorage.setItem(PASSWORD_STORAGE_KEY, password);
+  renderApp(trip);
+  return true;
+}
+
+document.getElementById("lock-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  await unlock(passwordInput.value, rememberInput.checked);
+});
+
+document.getElementById("lock-button").addEventListener("click", () => {
+  localStorage.removeItem(PASSWORD_STORAGE_KEY);
+  location.reload();
+});
+
+const rememberedPassword = localStorage.getItem(PASSWORD_STORAGE_KEY);
+if (rememberedPassword) {
+  unlock(rememberedPassword, true).then((ok) => { if (!ok && lockMessage.textContent === "Wrong password.") localStorage.removeItem(PASSWORD_STORAGE_KEY); });
+}
+
+// Service workers need http(s); file:// previews skip registration.
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("sw.js");
+}
+</script>
+</body>
+</html>
