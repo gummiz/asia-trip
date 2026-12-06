@@ -1,10 +1,13 @@
 // Service worker: app shell works offline, trip.enc.json is fresh when online and cached otherwise.
 // Bump on every change to index.html, otherwise phones keep serving the cached old shell
-const CACHE_NAME = "asia-trip-v4";
+const CACHE_NAME = "asia-trip-v5";
 const SHELL_FILES = ["./", "index.html", "manifest.webmanifest", "icon.svg"];
 
+// cache: "reload" skips the browser's HTTP cache (GitHub Pages sends max-age=600),
+// otherwise a new worker installed right after a deploy could store the old index.html.
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
+  const freshShellRequests = SHELL_FILES.map((file) => new Request(file, { cache: "reload" }));
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(freshShellRequests)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
