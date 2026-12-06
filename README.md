@@ -19,6 +19,12 @@ NOTION_TOKEN=... TRIP_PASSWORD=... NOTION_DAYS_DB=... NOTION_ITEMS_DB=... NOTION
 python3 -m http.server -d dist
 ```
 
+Tests for the Notion transform (no dependencies):
+
+```sh
+node --test scripts/
+```
+
 ## Restore trip.json
 
 Download the live data first (`curl -o trip.enc.json https://gummiz.github.io/asia-trip/trip.enc.json`), then `node scripts/crypt.mjs decrypt` rebuilds `trip.json` from it (password via `TRIP_PASSWORD` or `.trip-password`). It refuses to overwrite an existing file unless you add `--force`.

@@ -9,11 +9,26 @@ The trip page (https://gummiz.github.io/asia-trip/) is built from three Notion d
 
 ## Databases (use these data sources)
 
-- **Trip Days** `collection://42e91c10-f975-8104-aa5e-000b7e539ed9` — one row per date. Name (title of the day, e.g. "Work day", "To Tainan"), Date, Place, Country (Taiwan / Cambodia / Laos / Thailand), Color (hex, optional), Line (transport, optional), Stay, Stay link.
+- **Trip Days** `collection://42e91c10-f975-8104-aa5e-000b7e539ed9` — one row per date. Name (title of the day, e.g. "Work day", "To Tainan"), Date, Place, Country (Taiwan / Cambodia / Laos / Thailand), Color (hex, travel days only, see Day colors), Line (transport, optional), Stay, Stay link.
 - **Trip Plan Items** `collection://42e91c10-f975-81e6-96e2-000b92251049` — Name, Day (relation to Trip Days), Order (number), Time (free text: "08:45", "Morning", "Evening, option"), Chinese, Text, Link label, Link, Is task (checkbox), Task id.
 - **Trip Tickets** `collection://42e91c10-f975-81fd-9f79-000b8968cf82` — Name, Day, Order, Legs (one per line "HH:MM | Place | 中文"), Details (one per line "Label: Value", add " [copy]" to codes people must copy).
 
 Order is shared between items and tickets of the same day and decides the order on the page.
+
+## Day colors
+
+The page reads like a transit map: a day's color is the line you travel on that day.
+
+- Set Color only on travel days. Leave it empty on stay days: they keep the previous day's color automatically.
+- A rail or metro line with an official color uses that color (Taipei: Airport MRT #8246AF, Blue line #0070BD, Red line #E3002C, High-speed rail #F37021). Only use an official color you are sure of.
+- Any other leg uses its mode color:
+
+| Mode | Line | Color |
+|---|---|---|
+| Flight | Flight | #5B6770 |
+| Bus, minibus | Bus | #C79A00 |
+| Boat, ferry | Boat | #00857C |
+| Train without a line color | Train | #2E8540 |
 
 ## How to handle a request
 
@@ -26,6 +41,7 @@ Order is shared between items and tickets of the same day and decides the order 
    - Taiwan places: add the Chinese name in Chinese only if you are sure of it.
    - Accommodation → update Stay and Stay link on the day row (and the following nights of the same stay).
    - Transport with times, seats or codes → Trip Tickets row, otherwise a plain item.
+   - Any transport leg between places → also set Line and Color on that day's row (see Day colors).
    - Changing the day's character (travel day, work day) → update the day's Name.
 4. Keep text short and practical, in English, the way the existing items read: what to know on the spot, no praise, no emoji.
 5. Never invent prices, opening times, booking codes or addresses. Leave them out or ask.
