@@ -125,6 +125,13 @@ export function buildTripFromNotion(base, dayPages, itemPages, ticketPages) {
       items: orderedItems.sort((a, b) => a.order - b.order).map(({ item }) => item),
     }));
 
+  // Transit-map rule: Color is only set on travel days; a stay day stays on the line that brought you there.
+  let currentLineColor;
+  for (const day of sortedDays) {
+    if (day.color) currentLineColor = day.color;
+    else if (currentLineColor) day.color = currentLineColor;
+  }
+
   return { title: base.title, travellers: base.travellers, countries: base.countries, always: base.always, days: sortedDays, before: base.before };
 }
 
