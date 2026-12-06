@@ -1,20 +1,27 @@
 # Asia 2026/27
 
-Static, password-encrypted travel-day app for GitHub Pages (https://gummiz.github.io/asia-trip/). No dependencies, no build step. The plan lives in `trip.enc.json`, encrypted with AES-GCM; the browser decrypts it after you enter the password.
+Static, password-encrypted travel-day app (https://gummiz.github.io/asia-trip/). The plan lives in three Notion databases (Trip Days, Trip Plan Items, Trip Tickets). A GitHub Action reads them, encrypts the result with AES-GCM and deploys it to Pages; the browser decrypts it after you enter the password. No dependencies, no data commits.
 
-## Update the plan
+## Deploy
 
-1. Edit `trip.json` (local only, git-ignored).
-2. `node scripts/crypt.mjs encrypt`
-3. Commit and push `trip.enc.json`.
+The "Deploy" workflow runs on push to `main`, on the "Run workflow" button, and daily at 23:00 UTC (06:00 Indochina, 07:00 Taipei). Static texts (countries, checklists, title) live in `trip-base.json`.
+
+## Required settings (repo Settings)
+
+- Secrets: `NOTION_TOKEN`, `TRIP_PASSWORD`, optional `TRIP_NOTION_URL`
+- Variables: `NOTION_DAYS_DB`, `NOTION_ITEMS_DB`, `NOTION_TICKETS_DB` (database IDs)
+- Pages source: GitHub Actions
+
+## Build locally
+
+```sh
+NOTION_TOKEN=... TRIP_PASSWORD=... NOTION_DAYS_DB=... NOTION_ITEMS_DB=... NOTION_TICKETS_DB=... node scripts/build-from-notion.mjs
+python3 -m http.server -d dist
+```
 
 ## Restore trip.json
 
-`node scripts/crypt.mjs decrypt` rebuilds `trip.json` from `trip.enc.json`. It refuses to overwrite an existing file unless you add `--force`.
-
-## Password
-
-Set `TRIP_PASSWORD`, or put it in `.trip-password` (git-ignored, never commit it).
+`node scripts/crypt.mjs decrypt` rebuilds `trip.json` from `trip.enc.json` (password via `TRIP_PASSWORD` or `.trip-password`). It refuses to overwrite an existing file unless you add `--force`.
 
 ## Preview a day
 

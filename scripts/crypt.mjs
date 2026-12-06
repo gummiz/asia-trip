@@ -1,5 +1,5 @@
-// Encrypts trip.json into trip.enc.json (and back) so the plan can live in a public repo.
-// The browser code in index.html mirrors this exact scheme.
+// Encrypts the trip object into an envelope (and back) so the plan can live in a public repo.
+// The browser code in index.html mirrors this exact scheme. Also usable as CLI for local encrypt/decrypt.
 import { readFile, writeFile, access } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -43,6 +43,15 @@ async function deriveKey(password, salt, iterations) {
   );
 }
 
+/** Encrypts a trip object with a password and returns the envelope that index.html decrypts. */
+export async function encryptTripObject(trip, password) {
+  const salt = globalThis.crypto.getRandomValues(new Uint8Array(SALT_BYTE_LENGTH));
+  const iv = globalThis.crypto.getRandomValues(new Uint8Array(IV_BYTE_LENGTH));
+  const key = await deriveKey(password, salt, PBKDF2_ITERATIONS);
+  const cipherBytes = await subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(trip)));
+  return { v: 1, iterations: PBKDF2_ITERATIONS, salt: toBase64(salt), iv: toBase64(iv), data: toBase64(new Uint8Array(cipherBytes)) };
+}
+
 async function encryptTrip() {
   if (!(await fileExists(plainTripPath))) fail("trip.json not found.");
   let trip;
@@ -53,13 +62,7 @@ async function encryptTrip() {
   }
   trip.updated = new Date().toISOString();
 
-  const password = await readPassword();
-  const salt = globalThis.crypto.getRandomValues(new Uint8Array(SALT_BYTE_LENGTH));
-  const iv = globalThis.crypto.getRandomValues(new Uint8Array(IV_BYTE_LENGTH));
-  const key = await deriveKey(password, salt, PBKDF2_ITERATIONS);
-  const cipherBytes = await subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(trip)));
-
-  const envelope = { v: 1, iterations: PBKDF2_ITERATIONS, salt: toBase64(salt), iv: toBase64(iv), data: toBase64(new Uint8Array(cipherBytes)) };
+  const envelope = await encryptTripObject(trip, await readPassword());
   await writeFile(encryptedTripPath, JSON.stringify(envelope) + "\n");
   console.log(`Wrote trip.enc.json (updated ${trip.updated})`);
 }
@@ -82,7 +85,10 @@ async function decryptTrip(overwriteExisting) {
   console.log("Wrote trip.json");
 }
 
-const [command, ...flags] = process.argv.slice(2);
-if (command === "encrypt") await encryptTrip();
-else if (command === "decrypt") await decryptTrip(flags.includes("--force"));
-else fail("Usage: node scripts/crypt.mjs encrypt | decrypt [--force]");
+// Guard so the build script can import encryptTripObject without triggering the CLI.
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [command, ...flags] = process.argv.slice(2);
+  if (command === "encrypt") await encryptTrip();
+  else if (command === "decrypt") await decryptTrip(flags.includes("--force"));
+  else fail("Usage: node scripts/crypt.mjs encrypt | decrypt [--force]");
+}
