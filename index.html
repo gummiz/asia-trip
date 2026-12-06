@@ -49,13 +49,18 @@ ol, ul { padding: 0; list-style: none; }
 .lock-message { min-height: 1.45em; font-weight: 700; }
 
 /* Top strip */
-.strip {
-  position: sticky; top: 0; z-index: 2;
-  display: block; width: 100%; height: var(--strip-height);
-  padding: 0 1rem; border: 0; border-radius: 0;
+.strip { position: sticky; top: 0; z-index: 2; height: var(--strip-height); }
+/* Right padding keeps the label clear of the two icons on narrow phones. */
+.strip-label {
+  display: block; width: 100%; height: 100%;
+  padding: 0 calc(2 * 44px + 0.5rem) 0 1rem; border: 0; border-radius: 0;
+  color: inherit; background: transparent;
   font-size: 0.9rem; font-weight: 700; letter-spacing: 0.04em; text-align: center;
 }
-.strip:focus-visible { outline-color: currentColor; outline-offset: -4px; }
+.strip-actions { position: absolute; top: 0; right: 0.25rem; display: flex; height: 100%; }
+.strip-icon { display: grid; place-items: center; width: 44px; height: 100%; color: inherit; }
+.strip-icon svg { width: 20px; height: 20px; }
+.strip-label:focus-visible, .strip-icon:focus-visible { outline-color: currentColor; outline-offset: -4px; }
 
 main section, main details { margin-top: 3rem; }
 main > .page > :first-child { margin-top: 2rem; }
@@ -129,7 +134,18 @@ footer { margin-top: 4rem; padding-bottom: 3rem; display: grid; gap: 1rem; justi
 </section>
 
 <div id="app" hidden>
-  <button class="strip" id="strip" type="button"></button>
+  <header class="strip" id="strip-bar">
+    <button class="strip-label" id="strip" type="button"></button>
+    <nav class="strip-actions" aria-label="Trip tools">
+      <!-- Opens a new Claude chat with the prompt prefilled so the trip-plan skill picks it up. -->
+      <a class="strip-icon" href="https://claude.ai/new?q=Trip%20plan%3A%20" target="_blank" rel="noopener" aria-label="Add a plan in Claude" title="Add a plan in Claude">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>
+      </a>
+      <a class="strip-icon" href="https://github.com/gummiz/asia-trip/actions/workflows/deploy.yml" target="_blank" rel="noopener" aria-label="Publish changes (Run workflow on GitHub)" title="Publish changes">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5M4 17.5h12" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>
+      </a>
+    </nav>
+  </header>
   <main><div class="page" id="content"></div></main>
   <div class="page">
     <footer>
@@ -430,8 +446,9 @@ function renderApp(trip) {
   const strip = document.getElementById("strip");
   const stripLook = describeStrip(trip, where);
   strip.textContent = stripLook.label;
-  strip.style.background = stripLook.color;
-  strip.style.color = readableTextColorOn(stripLook.color);
+  const stripBar = document.getElementById("strip-bar");
+  stripBar.style.background = stripLook.color;
+  stripBar.style.color = readableTextColorOn(stripLook.color);
   const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   strip.onclick = () => content.scrollIntoView({ behavior: prefersReducedMotion.matches ? "auto" : "smooth", block: "start" });
 
