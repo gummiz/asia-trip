@@ -1,0 +1,45 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # 23:00 UTC = 06:00 in Indochina (UTC+7), 07:00 in Taipei (UTC+8): fresh Notion data each travel morning
+    - cron: "0 23 * * *"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build from Notion
+        run: node scripts/build-from-notion.mjs
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          TRIP_PASSWORD: ${{ secrets.TRIP_PASSWORD }}
+          TRIP_NOTION_URL: ${{ secrets.TRIP_NOTION_URL }}
+          NOTION_DAYS_DB: ${{ vars.NOTION_DAYS_DB }}
+          NOTION_ITEMS_DB: ${{ vars.NOTION_ITEMS_DB }}
+          NOTION_TICKETS_DB: ${{ vars.NOTION_TICKETS_DB }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4

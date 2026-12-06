@@ -1,0 +1,132 @@
+{
+  "title": "Asia 2026/27",
+  "travellers": [
+    "Stefan",
+    "Anna"
+  ],
+  "countries": {
+    "Taiwan": {
+      "timezone": "Asia/Taipei",
+      "entry": "Visa-free up to 90 days. Online arrival card before landing: niaspeedy.immigration.gov.tw/webacard",
+      "money": "New Taiwan Dollar (TWD). Night markets and small shops are cash only. Free ATMs at the post office, Bank of Taiwan, Cathay United; 7-Eleven ATMs sometimes charge about 100 TWD. Always choose 'without conversion'.",
+      "emergency": [
+        {
+          "label": "Police",
+          "number": "110"
+        },
+        {
+          "label": "Ambulance / Fire",
+          "number": "119"
+        },
+        {
+          "label": "Tourist hotline",
+          "number": "0800 011 765"
+        }
+      ]
+    },
+    "Cambodia": {
+      "timezone": "Asia/Phnom_Penh",
+      "entry": "Visa needed: e-visa US$30 at evisa.gov.kh or visa on arrival US$30 cash. Free e-Arrival card within 7 days before arrival at arrival.gov.kh.",
+      "money": "US dollars for bigger amounts, riel as change (about 4,000 riel = US$1). Never accept torn dollar notes. ATMs charge about US$4–6. Bakong Tourists app pays any KHQR code. Tuk-tuks via Grab or PassApp.",
+      "emergency": [
+        {
+          "label": "Police",
+          "number": "117"
+        },
+        {
+          "label": "Ambulance",
+          "number": "119"
+        },
+        {
+          "label": "Fire",
+          "number": "118"
+        }
+      ]
+    },
+    "Laos": {
+      "timezone": "Asia/Vientiane",
+      "entry": "Visa on arrival about US$40 cash, 30 days. Overland from Cambodia the e-visa is not valid, so bring clean dollar notes and a passport photo.",
+      "money": "Kip, cash almost everywhere. ATMs give only 1–2.5 million kip per withdrawal, BCEL is usually cheapest. Few ATMs in the countryside, so stock up in towns. Spend all kip before leaving.",
+      "emergency": [
+        {
+          "label": "Police",
+          "number": "1191"
+        },
+        {
+          "label": "Ambulance",
+          "number": "1195"
+        },
+        {
+          "label": "Fire",
+          "number": "1190"
+        }
+      ]
+    },
+    "Thailand": {
+      "timezone": "Asia/Bangkok",
+      "entry": "Visa-free 30 days. Free Thailand Digital Arrival Card (TDAC) within 72 hours before arrival: tdac.immigration.go.th",
+      "money": "Baht. ATM fee 220–250 baht, AEON ATMs about 150. Withdraw 20,000–30,000 at once. If the Mastercard shows 350 baht, cancel and try the Visa. Street food, markets, boats: cash.",
+      "emergency": [
+        {
+          "label": "Police",
+          "number": "191"
+        },
+        {
+          "label": "Ambulance",
+          "number": "1669"
+        },
+        {
+          "label": "Tourist police",
+          "number": "1155"
+        }
+      ]
+    }
+  },
+  "always": [
+    {
+      "label": "Block cards (Germany)",
+      "number": "+49 116 116"
+    }
+  ],
+  "before": [
+    {
+      "id": "tw-arrival",
+      "task": true,
+      "title": "Taiwan online arrival card, both",
+      "links": [
+        {
+          "label": "niaspeedy.immigration.gov.tw",
+          "url": "https://niaspeedy.immigration.gov.tw/webacard/"
+        }
+      ]
+    },
+    {
+      "id": "cards",
+      "task": true,
+      "title": "Cards unlocked for Asia, PINs known"
+    },
+    {
+      "id": "usd",
+      "task": true,
+      "title": "US$300–400 in new, clean small notes",
+      "text": "Cambodia and Laos refuse torn or marked notes."
+    },
+    {
+      "id": "photos",
+      "task": true,
+      "title": "2 passport photos each",
+      "text": "For visas on arrival."
+    },
+    {
+      "id": "bakong",
+      "task": true,
+      "title": "Bakong Tourists app set up",
+      "text": "Save the recovery QR code."
+    },
+    {
+      "id": "offline",
+      "task": true,
+      "title": "Offline maps downloaded"
+    }
+  ]
+}
