@@ -21,7 +21,7 @@ python3 -m http.server -d dist
 
 ## Restore trip.json
 
-`node scripts/crypt.mjs decrypt` rebuilds `trip.json` from `trip.enc.json` (password via `TRIP_PASSWORD` or `.trip-password`). It refuses to overwrite an existing file unless you add `--force`.
+Download the live data first (`curl -o trip.enc.json https://gummiz.github.io/asia-trip/trip.enc.json`), then `node scripts/crypt.mjs decrypt` rebuilds `trip.json` from it (password via `TRIP_PASSWORD` or `.trip-password`). It refuses to overwrite an existing file unless you add `--force`.
 
 ## Preview a day
 

@@ -1,4 +1,6 @@
 trip.json
+# built by the Deploy workflow, a downloaded copy for restoring must not be committed
+trip.enc.json
 .trip-password
 .DS_Store
 dist/
