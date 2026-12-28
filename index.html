@@ -66,6 +66,13 @@ main section, main details { margin-top: 3rem; }
 main > .page > :first-child { margin-top: 2rem; }
 .section-heading { margin-bottom: 1rem; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.01em; }
 
+/* Day switcher: heading of the shown day plus previous/next */
+.day-switch { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.day-switch .section-heading { margin: 0; }
+.day-switch-buttons { display: flex; flex: none; gap: 0.5rem; }
+.day-switch-buttons button { width: 48px; height: 48px; padding: 0; font-size: 1.35rem; font-weight: 700; line-height: 1; background: transparent; border: 3px solid var(--ink); border-radius: 0; }
+.day-switch-buttons button:disabled { opacity: 0.3; cursor: default; }
+
 /* Day band: the rail is the day colour, every item is a stop on it */
 .band { --day: var(--ink); position: relative; padding-left: calc(14px + 1.5rem); scroll-margin-top: var(--strip-height); }
 .band::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 14px; background: var(--day); }
@@ -380,6 +387,40 @@ function renderSection(headingText, ...children) {
   );
 }
 
+// Shows one day and steps through the others; showStart() returns to the day the viewer is on.
+function renderDaySwitcher(days, where) {
+  const headingId = nextId("section-heading");
+  const heading = el("h2", { className: "section-heading", attrs: { id: headingId, "aria-live": "polite" } });
+  const previousButton = el("button", { text: "←", attrs: { type: "button", "aria-label": "Previous day" } });
+  const nextButton = el("button", { text: "→", attrs: { type: "button", "aria-label": "Next day" } });
+  const bandSlot = el("div");
+  let shownIndex;
+
+  const headingFor = (index) => {
+    if (index === where.index) return where.state === "during" ? "Today" : "Coming up";
+    const offset = daysBetween(where.todayThere, days[index].date);
+    if (offset === 1) return "Tomorrow";
+    if (offset === -1) return "Yesterday";
+    return formatShortDate(days[index].date);
+  };
+  const show = (index) => {
+    shownIndex = index;
+    heading.textContent = headingFor(index);
+    previousButton.disabled = index === 0;
+    nextButton.disabled = index === days.length - 1;
+    bandSlot.replaceChildren(renderBand(days[index], { isTodayAnchor: index === where.index }));
+  };
+  previousButton.addEventListener("click", () => show(shownIndex - 1));
+  nextButton.addEventListener("click", () => show(shownIndex + 1));
+  show(where.index);
+
+  const node = el("section", { attrs: { "aria-labelledby": headingId } },
+    el("div", { className: "day-switch" }, heading, el("div", { className: "day-switch-buttons" }, previousButton, nextButton)),
+    bandSlot,
+  );
+  return { node, showStart: () => show(where.index) };
+}
+
 // Collapsed by default: the start page shows only the day you are on, everything else is one tap away.
 function renderAllDays(days, todayIndex) {
   const section = el("details", { className: "more" }, el("summary", { text: "All days" }));
@@ -450,7 +491,11 @@ function renderApp(trip) {
   stripBar.style.background = stripLook.color;
   stripBar.style.color = readableTextColorOn(stripLook.color);
   const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  strip.onclick = () => content.scrollIntoView({ behavior: prefersReducedMotion.matches ? "auto" : "smooth", block: "start" });
+  let daySwitcher = null;
+  strip.onclick = () => {
+    daySwitcher?.showStart();
+    content.scrollIntoView({ behavior: prefersReducedMotion.matches ? "auto" : "smooth", block: "start" });
+  };
 
   // Before departure only the preparation is relevant; once travelling, only the current day.
   const isBeforeDeparture = where.state === "before" && where.index === 0;
@@ -459,7 +504,8 @@ function renderApp(trip) {
   } else if (where.state === "over") {
     content.append(el("p", { className: "over", text: "The trip is over." }));
   } else {
-    content.append(renderSection(where.state === "during" ? "Today" : "Coming up", renderBand(focusDay, { isTodayAnchor: true })));
+    daySwitcher = renderDaySwitcher(trip.days, where);
+    content.append(daySwitcher.node);
   }
 
   const more = el("div", { className: "more-group" });
