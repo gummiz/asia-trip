@@ -23,6 +23,7 @@ Order is shared between items and tickets of the same day and decides the order 
    - New activity → new Trip Plan Items row with Day set, Order placed by time of day (renumber the day's items if needed), Time filled when the user gave one.
    - Something to do or remember (book, buy, fill in, pick up) → Is task checked and a short Task id in kebab-case (`ferry-tickets`).
    - Place with an address → Link = `https://www.google.com/maps/search/?api=1&query=<name+city>`, Link label "Open in Maps".
+   - Every place named in Text (sights, restaurants, shops, streets, stations) → link the name itself with a Markdown link to its own Maps search: `[Chifeng St](https://www.google.com/maps/search/?api=1&query=Chifeng+Street+Taipei)`. Percent-encode Chinese characters in the URL. If the item's main place is linked in Text, use exactly the same URL as in Link; the page then hides the extra "Open in Maps". Keep existing links when you rewrite a Text.
    - Taiwan places: add the Chinese name in Chinese only if you are sure of it.
    - Accommodation → update Stay and Stay link on the day row (and the following nights of the same stay).
    - Transport with times, seats or codes → Trip Tickets row, otherwise a plain item.
