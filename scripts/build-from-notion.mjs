@@ -16,6 +16,12 @@ const REQUIRED_ENV_NAMES = ["NOTION_TOKEN", "TRIP_PASSWORD", "NOTION_DAYS_DB", "
 const readPlainText = (segments = []) => segments.map((segment) => segment.plain_text).join("");
 const readTitle = (page, name) => readPlainText(page.properties[name]?.title);
 const readRichText = (page, name) => readPlainText(page.properties[name]?.rich_text);
+// Splits rich text into plain and linked parts, so links set in Notion survive. Undefined when nothing is linked.
+function readLinkedParts(page, name) {
+  const segments = page.properties[name]?.rich_text ?? [];
+  if (!segments.some((segment) => segment.href)) return undefined;
+  return segments.map((segment) => omitEmpty({ text: segment.plain_text, url: segment.href ?? "" }));
+}
 const readUrl = (page, name) => page.properties[name]?.url ?? "";
 const readSelect = (page, name) => page.properties[name]?.select?.name ?? "";
 const readCheckbox = (page, name) => page.properties[name]?.checkbox === true;
@@ -50,6 +56,7 @@ function transformPlanItem(page, date) {
     title,
     zh: readRichText(page, "Chinese"),
     text: readRichText(page, "Text"),
+    textParts: readLinkedParts(page, "Text"),
     links: linkUrl ? [{ label: readRichText(page, "Link label") || "Open link", url: linkUrl }] : undefined,
   });
 }
