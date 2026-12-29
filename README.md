@@ -23,6 +23,10 @@ python3 -m http.server -d dist
 
 Download the live data first (`curl -o trip.enc.json https://gummiz.github.io/asia-trip/trip.enc.json`), then `node scripts/crypt.mjs decrypt` rebuilds `trip.json` from it (password via `TRIP_PASSWORD` or `.trip-password`). It refuses to overwrite an existing file unless you add `--force`.
 
+## Plan and Full day
+
+A plan item linked through `Day` is always shown. An item linked through `Full day` instead is an extra stop: it only appears after tapping "Full day" on that day. `Theme` (Food, Nature, Art, Culture, Background) adds a label. Both kinds share `Order`.
+
 ## Preview a day
 
 Append `?date=YYYY-MM-DD` to the URL to pretend it is that day.

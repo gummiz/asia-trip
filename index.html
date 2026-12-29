@@ -95,6 +95,15 @@ main > .page > :first-child { margin-top: 2rem; }
 .task input { flex: none; width: 28px; height: 28px; margin: 0; accent-color: var(--day); }
 .task input:checked + span .item-title { text-decoration: line-through; color: var(--muted); }
 
+/* Full day: extra stops sit between the planned ones and stay hidden until the switch is set */
+.depth { display: flex; margin-bottom: 1.5rem; border: 3px solid var(--ink); }
+.depth button { flex: 1; min-height: 48px; padding: 0 0.5rem; font-weight: 700; background: transparent; border: 0; border-radius: 0; }
+.depth button[aria-pressed="true"] { color: var(--ground); background: var(--ink); }
+.depth button:focus-visible { outline-offset: 3px; }
+body:not(.full-day) .extra, body.full-day .plan-only { display: none; }
+.items > .extra::before { background: var(--ground); border: 5px solid var(--day); }
+.item-theme { display: inline-block; margin-right: 0.5rem; padding: 0 0.35rem; border: 2px solid var(--ink); }
+
 /* Ticket */
 .ticket { padding: 1rem; background: var(--paper); border: 3px solid var(--ink); }
 .ticket-label { margin-bottom: 0.75rem; }
@@ -168,6 +177,7 @@ footer { margin-top: 4rem; padding-bottom: 3rem; display: grid; gap: 1rem; justi
 const ENCRYPTED_TRIP_URL = "trip.enc.json";
 const PASSWORD_STORAGE_KEY = "trip-password";
 const TASK_STORAGE_PREFIX = "trip-task-";
+const DEPTH_STORAGE_KEY = "trip-full-day";
 const GROUND = "#E6E9E7";
 const INK = "#161816";
 const MINIMUM_NUMERAL_CONTRAST = 3;
@@ -304,7 +314,8 @@ function renderCopyButton(value) {
 
 function renderItemBody(item) {
   return el("span", {},
-    item.time && el("span", { className: "item-time", text: item.time }),
+    (item.time || item.theme) && el("span", { className: "item-time" },
+      item.theme && el("span", { className: "item-theme", text: item.theme }), item.time),
     el("span", { className: "item-title", text: item.title }),
     item.zh && el("span", { className: "item-zh", text: item.zh }),
   );
@@ -317,6 +328,12 @@ function renderItemText(item) {
 }
 
 function renderItem(item) {
+  const node = renderItemNode(item);
+  if (item.extra) node.classList.add("extra");
+  return node;
+}
+
+function renderItemNode(item) {
   if (item.type === "ticket") return el("li", {}, renderTicket(item));
 
   // A link that already sits in the text is not repeated below it.
@@ -343,6 +360,28 @@ function renderChecklist(items) {
   return el("ol", { className: "items" }, ...items.map(renderItem));
 }
 
+// One choice for the whole app: every band on the page follows it, and it survives a reload.
+function setFullDay(isFull) {
+  document.body.classList.toggle("full-day", isFull);
+  try { localStorage.setItem(DEPTH_STORAGE_KEY, isFull ? "1" : "0"); } catch { /* the switch still works without storage */ }
+  document.querySelectorAll(".depth button").forEach((button) => {
+    button.setAttribute("aria-pressed", String((button.dataset.depth === "full") === isFull));
+  });
+}
+
+function renderDepthSwitch(extraCount) {
+  const isFull = document.body.classList.contains("full-day");
+  const button = (depth, text, pressed) => {
+    const node = el("button", { text, attrs: { type: "button", "data-depth": depth, "aria-pressed": String(pressed) } });
+    node.addEventListener("click", () => setFullDay(depth === "full"));
+    return node;
+  };
+  return el("div", { className: "depth", attrs: { role: "group", "aria-label": "How full the day is" } },
+    button("plan", "Plan", !isFull),
+    button("full", `Full day +${extraCount}`, isFull),
+  );
+}
+
 function renderBand(day, { isTodayAnchor = false } = {}) {
   const dayColor = day.color || INK;
   const titleId = nextId("band-title");
@@ -367,7 +406,10 @@ function renderBand(day, { isTodayAnchor = false } = {}) {
     const mapsLink = safeLink("Open in Maps", day.stay.maps);
     band.append(el("p", { className: "band-stay" }, `Stay: ${day.stay.name} `, mapsLink));
   }
-  band.append(day.items.length ? renderChecklist(day.items) : el("p", { className: "muted", text: "Nothing planned yet." }));
+  const extraCount = day.items.filter((item) => item.extra).length;
+  if (extraCount) band.append(renderDepthSwitch(extraCount));
+  if (extraCount === day.items.length) band.append(el("p", { className: extraCount ? "muted plan-only" : "muted", text: "Nothing planned yet." }));
+  if (day.items.length) band.append(renderChecklist(day.items));
   return band;
 }
 
@@ -540,6 +582,8 @@ function renderApp(trip) {
   document.getElementById("lock").hidden = true;
   document.getElementById("app").hidden = false;
 }
+
+try { if (localStorage.getItem(DEPTH_STORAGE_KEY) === "1") document.body.classList.add("full-day"); } catch { /* default view */ }
 
 /* ---------- Lock screen ---------- */
 

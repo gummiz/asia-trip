@@ -39,11 +39,16 @@ function describePage(page) {
   return `"${readTitle(page, "Name") || page.id}"`;
 }
 
-function requireSingleDayId(page, kind) {
-  const dayIds = readRelationIds(page, "Day");
-  if (dayIds.length !== 1) throw new Error(`${kind} ${describePage(page)} must have at most one Day relation (found ${dayIds.length}).`);
+function requireSingleDayId(page, kind, relationName) {
+  const dayIds = readRelationIds(page, relationName);
+  if (dayIds.length !== 1) throw new Error(`${kind} ${describePage(page)} must have at most one "${relationName}" relation (found ${dayIds.length}).`);
   return dayIds[0];
 }
+
+// "Full day" instead of "Day" marks an extra stop that only shows in the packed view. "Day" wins if both are set.
+const isExtra = (page) => readRelationIds(page, "Day").length === 0 && readRelationIds(page, "Full day").length > 0;
+
+const defaultLinkLabel = (url) => (url.startsWith("https://www.google.com/maps/") ? "Open in Maps" : "Open link");
 
 function transformPlanItem(page, date) {
   const title = readTitle(page, "Name");
@@ -52,12 +57,14 @@ function transformPlanItem(page, date) {
   return omitEmpty({
     id: isTask ? readRichText(page, "Task id") || `${date}-${slugify(title)}` : "",
     task: isTask ? true : undefined,
+    extra: isExtra(page) ? true : undefined,
+    theme: readSelect(page, "Theme"),
     time: readRichText(page, "Time"),
     title,
     zh: readRichText(page, "Chinese"),
     text: readRichText(page, "Text"),
     textParts: readLinkedParts(page, "Text"),
-    links: linkUrl ? [{ label: readRichText(page, "Link label") || "Open link", url: linkUrl }] : undefined,
+    links: linkUrl ? [{ label: readRichText(page, "Link label") || defaultLinkLabel(linkUrl), url: linkUrl }] : undefined,
   });
 }
 
@@ -117,9 +124,10 @@ export function buildTripFromNotion(base, dayPages, itemPages, ticketPages) {
   }
 
   const addToDay = (page, kind, buildItem) => {
-    // Rows without a Day are parked in Notion on purpose: they stay out of the app.
-    if (readRelationIds(page, "Day").length === 0) return;
-    const day = dayByPageId.get(requireSingleDayId(page, kind));
+    const relationName = isExtra(page) ? "Full day" : "Day";
+    // Rows without any day are parked in Notion on purpose: they stay out of the app.
+    if (readRelationIds(page, relationName).length === 0) return;
+    const day = dayByPageId.get(requireSingleDayId(page, kind, relationName));
     if (!day) throw new Error(`${kind} ${describePage(page)} points to a Day page that is not in the Trip Days database.`);
     day.orderedItems.push({ order: readNumber(page, "Order"), item: buildItem(day.date) });
   };
