@@ -77,10 +77,11 @@ main > .page > :first-child { margin-top: 2rem; }
 .band { --day: var(--ink); position: relative; padding-left: calc(14px + 1.5rem); scroll-margin-top: var(--strip-height); }
 .band::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 14px; background: var(--day); }
 .band-header { display: flex; align-items: flex-start; gap: 1rem; margin-bottom: 1rem; }
-.band-numeral { color: var(--numeral); font-size: clamp(5rem, 22vw, 9rem); font-weight: 800; letter-spacing: -0.04em; line-height: 0.9; font-variant-numeric: tabular-nums; }
+.band-numeral { flex: none; white-space: nowrap; color: var(--numeral); font-size: clamp(5rem, 22vw, 9rem); font-weight: 800; letter-spacing: -0.04em; line-height: 0.9; font-variant-numeric: tabular-nums; }
 .band-meta { min-width: 0; padding-top: 0.4rem; display: grid; gap: 0.25rem; }
 .band-title { font-size: 1.35rem; font-weight: 800; line-height: 1.15; }
 .band-stay { margin-bottom: 1rem; }
+.band-forecast { margin-bottom: 0.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .items > li { position: relative; padding: 0 0 1.25rem; }
 /* stop centre sits on the rail centre (7px), independent of the stop size */
 .items > li::before { content: ""; position: absolute; left: calc(-14px - 1.5rem + 7px); top: 0.3rem; box-sizing: border-box; width: 22px; height: 22px; transform: translateX(-50%); background: var(--day); border: 2px solid var(--ground); }
@@ -167,6 +168,7 @@ footer { margin-top: 4rem; padding-bottom: 3rem; display: grid; gap: 1rem; justi
   <div class="page">
     <footer>
       <p class="muted" id="updated"></p>
+      <p class="muted">Forecast: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>
       <button class="button plain" id="lock-button" type="button">Lock</button>
     </footer>
   </div>
@@ -178,6 +180,7 @@ const ENCRYPTED_TRIP_URL = "trip.enc.json";
 const PASSWORD_STORAGE_KEY = "trip-password";
 const TASK_STORAGE_PREFIX = "trip-task-";
 const DEPTH_STORAGE_KEY = "trip-full-day";
+const FORECAST_STORAGE_PREFIX = "trip-forecast-";
 const GROUND = "#E6E9E7";
 const INK = "#161816";
 const MINIMUM_NUMERAL_CONTRAST = 3;
@@ -382,6 +385,90 @@ function renderDepthSwitch(extraCount) {
   );
 }
 
+/* ---------- Forecast (Open-Meteo, no key; only the place name is sent) ---------- */
+
+const FORECAST_MAX_AGE_MS = 60 * 60 * 1000;
+const FORECAST_DAYS = 16; // the most Open-Meteo offers; later days show no forecast yet
+const COUNTRY_CODES = { Taiwan: "TW", Cambodia: "KH", Laos: "LA", Thailand: "TH" };
+// Names the geocoder does not know, mapped to one it does.
+const FORECAST_PLACE_ALIASES = { "Si Phan Don": "Don Det" };
+const pendingForecasts = new Map();
+
+// WMO weather codes, grouped into plain words.
+function describeWeather(code) {
+  if (code === 0) return "Sunny";
+  if (code <= 2) return "Partly cloudy";
+  if (code === 3) return "Cloudy";
+  if (code <= 48) return "Fog";
+  if (code <= 57) return "Drizzle";
+  if (code === 61 || code === 80) return "Light rain";
+  if (code === 65 || code === 82) return "Heavy rain";
+  if (code <= 67) return "Rain";
+  if (code <= 77) return "Snow";
+  if (code <= 81) return "Showers";
+  if (code <= 86) return "Snow";
+  return "Thunderstorms";
+}
+
+function formatForecast(forecast, date) {
+  const index = forecast.daily.time.indexOf(date);
+  if (index === -1) return "";
+  const { weather_code: codes, temperature_2m_min: lows, temperature_2m_max: highs, precipitation_probability_max: rain } = forecast.daily;
+  if ([codes[index], lows[index], highs[index]].some((value) => value == null)) return "";
+  const parts = [describeWeather(codes[index]), `${Math.round(lows[index])}–${Math.round(highs[index])} °C`];
+  if (rain[index] != null) parts.push(`${rain[index]}% rain`);
+  return parts.join(" · ");
+}
+
+async function fetchJson(url, params) {
+  const response = await fetch(`${url}?${new URLSearchParams(params)}`);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
+
+async function fetchForecast(place, country) {
+  const found = await fetchJson("https://geocoding-api.open-meteo.com/v1/search", { name: place, countryCode: COUNTRY_CODES[country], count: 1 });
+  const spot = found.results?.[0];
+  if (!spot) return { daily: { time: [] } }; // "On the road" and the like
+  const { daily } = await fetchJson("https://api.open-meteo.com/v1/forecast", {
+    latitude: spot.latitude, longitude: spot.longitude, timezone: "auto", forecast_days: FORECAST_DAYS,
+    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+  });
+  return { daily };
+}
+
+// Shows the saved forecast at once (also offline) and refreshes it when older than an hour.
+function renderForecast(day) {
+  const node = el("p", { className: "band-forecast", attrs: { hidden: "" } });
+  const show = (forecast) => {
+    const text = formatForecast(forecast, day.date);
+    node.textContent = text;
+    node.hidden = !text;
+  };
+  const daysAhead = daysBetween(new Date().toISOString().slice(0, 10), day.date);
+  if (!COUNTRY_CODES[day.country] || !day.place || daysAhead < -1 || daysAhead > FORECAST_DAYS) return node;
+
+  // "Kampot → Phnom Penh" gets the weather where the day ends.
+  const lastPlace = day.place.split("→").pop().trim();
+  const place = FORECAST_PLACE_ALIASES[lastPlace] || lastPlace;
+  const storageKey = `${FORECAST_STORAGE_PREFIX}${day.country}-${place}`;
+  let saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(storageKey));
+    if (saved) show(saved);
+  } catch { saved = null; }
+  if (saved && Date.now() - saved.fetchedAt < FORECAST_MAX_AGE_MS) return node;
+
+  if (!pendingForecasts.has(storageKey)) {
+    pendingForecasts.set(storageKey, fetchForecast(place, day.country).then((forecast) => {
+      try { localStorage.setItem(storageKey, JSON.stringify({ ...forecast, fetchedAt: Date.now() })); } catch { /* works without storage */ }
+      return forecast;
+    }).finally(() => pendingForecasts.delete(storageKey)));
+  }
+  pendingForecasts.get(storageKey).then(show).catch(() => { /* offline: keep the saved forecast, if any */ });
+  return node;
+}
+
 function renderBand(day, { isTodayAnchor = false } = {}) {
   const dayColor = day.color || INK;
   const titleId = nextId("band-title");
@@ -402,6 +489,7 @@ function renderBand(day, { isTodayAnchor = false } = {}) {
   band.style.setProperty("--numeral", readableNumeralColor(dayColor));
   if (isTodayAnchor) band.id = "today-band";
 
+  band.append(renderForecast(day));
   if (day.stay) {
     const mapsLink = safeLink("Open in Maps", day.stay.maps);
     band.append(el("p", { className: "band-stay" }, `Stay: ${day.stay.name} `, mapsLink));
