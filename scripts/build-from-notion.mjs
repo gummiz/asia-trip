@@ -41,7 +41,7 @@ function describePage(page) {
 
 function requireSingleDayId(page, kind) {
   const dayIds = readRelationIds(page, "Day");
-  if (dayIds.length !== 1) throw new Error(`${kind} ${describePage(page)} must have exactly one Day relation (found ${dayIds.length}).`);
+  if (dayIds.length !== 1) throw new Error(`${kind} ${describePage(page)} must have at most one Day relation (found ${dayIds.length}).`);
   return dayIds[0];
 }
 
@@ -117,6 +117,8 @@ export function buildTripFromNotion(base, dayPages, itemPages, ticketPages) {
   }
 
   const addToDay = (page, kind, buildItem) => {
+    // Rows without a Day are parked in Notion on purpose: they stay out of the app.
+    if (readRelationIds(page, "Day").length === 0) return;
     const day = dayByPageId.get(requireSingleDayId(page, kind));
     if (!day) throw new Error(`${kind} ${describePage(page)} points to a Day page that is not in the Trip Days database.`);
     day.orderedItems.push({ order: readNumber(page, "Order"), item: buildItem(day.date) });
