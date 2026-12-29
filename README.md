@@ -30,3 +30,7 @@ A plan item linked through `Day` is always shown. An item linked through `Full d
 ## Preview a day
 
 Append `?date=YYYY-MM-DD` to the URL to pretend it is that day.
+
+## Forecast
+
+Each day shows one line of weather for its `Place` (the last one in "A → B"), loaded in the browser from Open-Meteo without a key. It covers the next 16 days and is kept on the phone for offline use. Days further out, and places the geocoder does not know, show nothing.
