@@ -48,6 +48,17 @@ function requireSingleDayId(page, kind, relationName) {
 // "Full day" instead of "Day" marks an extra stop that only shows in the packed view. "Day" wins if both are set.
 const isExtra = (page) => readRelationIds(page, "Day").length === 0 && readRelationIds(page, "Full day").length > 0;
 
+// "Notes" holds one note per line, "Kind: text". The kind picks the icon in the app; a line without a known kind is a plain info note.
+const NOTE_KINDS = { touristy: "touristy", meat: "meat", "good to know": "info" };
+export function parseNotes(notesText) {
+  const notes = notesText.split("\n").map((line) => line.trim()).filter(Boolean).map((line) => {
+    const separatorIndex = line.indexOf(":");
+    const kind = NOTE_KINDS[line.slice(0, Math.max(separatorIndex, 0)).trim().toLowerCase()];
+    return kind ? { kind, text: line.slice(separatorIndex + 1).trim() } : { kind: "info", text: line };
+  }).filter((note) => note.text);
+  return notes.length ? notes : undefined;
+}
+
 const defaultLinkLabel = (url) => (url.startsWith("https://www.google.com/maps/") ? "Open in Maps" : "Open link");
 
 function transformPlanItem(page, date) {
@@ -64,6 +75,7 @@ function transformPlanItem(page, date) {
     zh: readRichText(page, "Chinese"),
     text: readRichText(page, "Text"),
     textParts: readLinkedParts(page, "Text"),
+    notes: parseNotes(readRichText(page, "Notes")),
     links: linkUrl ? [{ label: readRichText(page, "Link label") || defaultLinkLabel(linkUrl), url: linkUrl }] : undefined,
   });
 }
