@@ -27,6 +27,10 @@ Download the live data first (`curl -o trip.enc.json https://gummiz.github.io/as
 
 A plan item linked through `Day` is always shown. An item linked through `Full day` instead is an extra stop: it only appears after tapping "Full day" on that day. `Theme` (Food, Nature, Art, Culture, Background) adds a label. Both kinds share `Order`.
 
+## Notes
+
+The `Notes` column of a plan item puts small icons beside its title; tapping one opens the text in a speech bubble. One note per line, `Kind: text`. Kinds: `Touristy` (camera), `Meat` (drumstick), `Good to know` (i). A line without a known kind becomes a "Good to know" note.
+
 ## Preview a day
 
 Append `?date=YYYY-MM-DD` to the URL to pretend it is that day.
