@@ -31,6 +31,10 @@ A plan item linked through `Day` is always shown. An item linked through `Full d
 
 The `Notes` column of a plan item puts small icons beside its title; tapping one opens the text in a speech bubble. One note per line, `Kind: text`. Kinds: `Touristy` (camera), `Meat` (drumstick), `Good to know` (i). A line without a known kind becomes a "Good to know" note.
 
+## Sections
+
+The `Section` column groups neighbouring items of a day (by `Order`) under their own heading, for example a New Year's Eve plan or a set of night markets to pick from. Items without a section stay in the normal list.
+
 ## Preview a day
 
 Append `?date=YYYY-MM-DD` to the URL to pretend it is that day.

@@ -96,6 +96,11 @@ main > .page > :first-child { margin-top: 2rem; }
 .task input { flex: none; width: 28px; height: 28px; margin: 0; accent-color: var(--day); }
 .task input:checked + span .item-title { text-decoration: line-through; color: var(--muted); }
 
+/* Section: a named part of a day (an evening, a set of options) under its own heading */
+.day-section { margin: 0.75rem 0 1.25rem; padding-top: 1rem; border-top: 3px solid var(--ink); }
+.day-section > h4 { margin: 0 0 1rem; font-size: 1.35rem; font-weight: 800; line-height: 1.15; }
+.day-section + .items { padding-top: 1.25rem; border-top: 3px solid var(--ink); }
+
 /* Notes: a small icon beside the title, the text opens in a speech bubble over the items below */
 .item-notes { display: inline-flex; gap: 1rem; margin-left: 0.6rem; vertical-align: -0.3rem; }
 .note-button { position: relative; flex: none; width: 24px; height: 24px; padding: 0; background: transparent; border: 0; border-radius: 0; }
@@ -428,6 +433,27 @@ function renderChecklist(items) {
   return el("ol", { className: "items" }, ...items.map(renderItem));
 }
 
+// Neighbouring items with the same section share one heading; everything else stays a plain list.
+function renderDayItems(items) {
+  const groups = [];
+  for (const item of items) {
+    const section = item.section || "";
+    if (groups.at(-1)?.section !== section) groups.push({ section, items: [] });
+    groups.at(-1).items.push(item);
+  }
+  return groups.map(({ section, items: groupItems }) => {
+    const onlyExtras = groupItems.every((item) => item.extra);
+    if (!section) {
+      const list = renderChecklist(groupItems);
+      list.classList.toggle("extra", onlyExtras); // no empty divider in the short plan
+      return list;
+    }
+    const headingId = nextId("day-section");
+    return el("section", { className: onlyExtras ? "day-section extra" : "day-section", attrs: { "aria-labelledby": headingId } },
+      el("h4", { text: section, attrs: { id: headingId } }), renderChecklist(groupItems));
+  });
+}
+
 // One choice for the whole app: every band on the page follows it, and it survives a reload.
 function setFullDay(isFull) {
   document.body.classList.toggle("full-day", isFull);
@@ -562,7 +588,7 @@ function renderBand(day, { isTodayAnchor = false } = {}) {
   const extraCount = day.items.filter((item) => item.extra).length;
   if (extraCount) band.append(renderDepthSwitch(extraCount));
   if (extraCount === day.items.length) band.append(el("p", { className: extraCount ? "muted plan-only" : "muted", text: "Nothing planned yet." }));
-  if (day.items.length) band.append(renderChecklist(day.items));
+  if (day.items.length) band.append(...renderDayItems(day.items));
   return band;
 }
 
