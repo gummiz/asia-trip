@@ -70,6 +70,7 @@ function transformPlanItem(page, date) {
     task: isTask ? true : undefined,
     extra: isExtra(page) ? true : undefined,
     theme: readSelect(page, "Theme"),
+    section: readRichText(page, "Section").trim(),
     time: readRichText(page, "Time"),
     title,
     zh: readRichText(page, "Chinese"),

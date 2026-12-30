@@ -10,7 +10,7 @@ The trip page (https://gummiz.github.io/asia-trip/) is built from three Notion d
 ## Databases (use these data sources)
 
 - **Trip Days** `collection://42e91c10-f975-8104-aa5e-000b7e539ed9` — one row per date. Name (title of the day, e.g. "Work day", "To Tainan"), Date, Place, Country (Taiwan / Cambodia / Laos / Thailand), Color (hex, optional), Line (transport, optional), Stay, Stay link.
-- **Trip Plan Items** `collection://42e91c10-f975-81e6-96e2-000b92251049` — Name, Day (relation to Trip Days), Order (number), Time (free text: "08:45", "Morning", "Evening, option"), Chinese, Text, Link label, Link, Is task (checkbox), Task id, Full day (relation to Trip Days), Theme (Food / Nature / Art / Culture / Background), Notes (one per line "Kind: text", shown as an icon with a speech bubble).
+- **Trip Plan Items** `collection://42e91c10-f975-81e6-96e2-000b92251049` — Name, Day (relation to Trip Days), Order (number), Time (free text: "08:45", "Morning", "Evening, option"), Chinese, Text, Link label, Link, Is task (checkbox), Task id, Full day (relation to Trip Days), Theme (Food / Nature / Art / Culture / Background), Notes (one per line "Kind: text", shown as an icon with a speech bubble), Section (heading that groups neighbouring items of a day).
 - **Trip Tickets** `collection://42e91c10-f975-81fd-9f79-000b8968cf82` — Name, Day, Order, Legs (one per line "HH:MM | Place | 中文"), Details (one per line "Label: Value", add " [copy]" to codes people must copy).
 
 Order is shared between items and tickets of the same day and decides the order on the page.
@@ -27,6 +27,7 @@ Order is shared between items and tickets of the same day and decides the order 
    - Every place named in Text (sights, restaurants, shops, streets, stations) → link the name itself with a Markdown link to its own Maps search: `[Chifeng St](https://www.google.com/maps/search/?api=1&query=Chifeng+Street+Taipei)`. Percent-encode Chinese characters in the URL. If the item's main place is linked in Text, use exactly the same URL as in Link; the page then hides the extra "Open in Maps". Keep existing links when you rewrite a Text.
    - Taiwan places: add the Chinese name in Chinese only if you are sure of it.
    - Side information that helps decide but would clutter Text → Notes, one line per note: `Touristy: ...` (mainly for tourists, or very crowded), `Meat: ...` (they eat fish but no meat, say what is in it and what to order instead), `Good to know: ...` (anything else). One or two short sentences, at most two notes per item, none if there is nothing to warn about. Do not repeat what Text already says. Keep times, addresses and safety warnings in Text.
+   - A part of the day that needs its own block (a special evening, several options to pick one from) → give all its items the same Section text and neighbouring Order values with no other item in between.
    - Accommodation → update Stay and Stay link on the day row (and the following nights of the same stay).
    - Transport with times, seats or codes → Trip Tickets row, otherwise a plain item.
    - Changing the day's character (travel day, work day) → update the day's Name.
