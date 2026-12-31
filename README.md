@@ -23,13 +23,22 @@ python3 -m http.server -d dist
 
 Download the live data first (`curl -o trip.enc.json https://gummiz.github.io/asia-trip/trip.enc.json`), then `node scripts/crypt.mjs decrypt` rebuilds `trip.json` from it (password via `TRIP_PASSWORD` or `.trip-password`). It refuses to overwrite an existing file unless you add `--force`.
 
-## Plan and Full day
+## How a day is arranged
 
-A plan item linked through `Day` is always shown. An item linked through `Full day` instead is an extra stop: it only appears after tapping "Full day" on that day. `Theme` (Food, Nature, Art, Culture, Background) adds a label. Both kinds share `Order`.
+The page shows the recommendation first: one line per stop, details on tap. The Notion texts decide what goes where, no extra column needed.
+
+- **Plan**: every item linked through `Day`, in `Order`.
+- **If you have time**: items linked through `Full day`, and items whose `Time` says "option", "instead of ..." or "If there is energy left". `Theme` shows as a small label.
+- **Good to know**: items whose `Time` starts with "Any time", and `Day` items with the theme Background.
+- **Pick one**: in a `Section` whose name contains "pick one", the item with "first choice" in `Time` (else the first) stays in the plan, the others sit behind "Or one of these".
+- **Summary**: an item whose name ends in "in short" becomes the intro of its section, or of the day when it has no section. Keep it to two or three sentences.
+- A day with only extras shows them as a suggestion.
+
+On the current day the stop that has started is marked "Now" and opened, the following one "Next", and finished stops fold into "Earlier". The start comes from the first clock time in `Time`, or from words such as Morning, Sunset or Evening; "until 21:00" is read as an end. Open tasks stay visible. A travel day ends at 04:00.
 
 ## Notes
 
-The `Notes` column of a plan item puts small icons beside its title; tapping one opens the text in a speech bubble. One note per line, `Kind: text`. Kinds: `Touristy` (camera), `Meat` (drumstick), `Good to know` (i). A line without a known kind becomes a "Good to know" note.
+The `Notes` column of a plan item shows as a line with an icon in the opened stop. One note per line, `Kind: text`. Kinds: `Touristy` (camera), `Meat` (drumstick), `Good to know` (i). A line without a known kind becomes a "Good to know" note.
 
 ## Sections
 
@@ -37,7 +46,7 @@ The `Section` column groups neighbouring items of a day (by `Order`) under their
 
 ## Preview a day
 
-Append `?date=YYYY-MM-DD` to the URL to pretend it is that day.
+Append `?date=YYYY-MM-DD` to the URL to pretend it is that day, and `&time=HH:MM` to see it at that hour.
 
 ## Forecast
 
