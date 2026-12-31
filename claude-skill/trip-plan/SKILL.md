@@ -26,10 +26,11 @@ Order is shared between items and tickets of the same day and decides the order 
    - Something to do or remember (book, buy, fill in, pick up) → Is task checked and a short Task id in kebab-case (`ferry-tickets`).
    - Place with an address → Link = `https://www.google.com/maps/search/?api=1&query=<name+city>`, Link label "Open in Maps".
    - Every place named in Text (sights, restaurants, shops, streets, stations) → link the name itself with a Markdown link to its own Maps search: `[Chifeng St](https://www.google.com/maps/search/?api=1&query=Chifeng+Street+Taipei)`. Percent-encode Chinese characters in the URL. If the item's main place is linked in Text, use exactly the same URL as in Link; the page then hides the extra "Open in Maps". Keep existing links when you rewrite a Text.
+   - Every item with a place → Position = `latitude, longitude` (e.g. `22.99727, 120.2027`), so it shows on the day map. Look it up (OpenStreetMap Nominatim, or a page that states the coordinates) and check that the result is in the right city. If the item covers several places, use the first or main one. Never guess: leave it empty if you cannot find it. When an item moves to another place, update Position too.
    - Taiwan places: add the Chinese name in Chinese only if you are sure of it.
    - Side information that helps decide but would clutter Text → Notes, one line per note: `Touristy: ...` (mainly for tourists, or very crowded), `Meat: ...` (they eat fish but no meat, say what is in it and what to order instead), `Good to know: ...` (anything else). One or two short sentences, at most two notes per item, none if there is nothing to warn about. Do not repeat what Text already says. Keep times, addresses and safety warnings in Text.
    - A part of the day that needs its own block (a special evening, several options to pick one from) → give all its items the same Section text and neighbouring Order values with no other item in between.
-   - Accommodation → update Stay and Stay link on the day row (and the following nights of the same stay).
+   - Accommodation → update Stay, Stay link and Stay position (`latitude, longitude`) on the day row (and the following nights of the same stay).
    - Transport with times, seats or codes → Trip Tickets row, otherwise a plain item.
    - Changing the day's character (travel day, work day) → update the day's Name.
 4. Keep text short and practical, in English, the way the existing items read: what to know on the spot, no praise, no emoji.

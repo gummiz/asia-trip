@@ -30,6 +30,16 @@ const readDate = (page, name) => (page.properties[name]?.date?.start ?? "").slic
 const readNumber = (page, name) => page.properties[name]?.number ?? Number.MAX_SAFE_INTEGER;
 const readRelationIds = (page, name) => (page.properties[name]?.relation ?? []).map((relation) => relation.id);
 
+// "22.99727, 120.2027" for the day map. A typo only drops the stop from the map, it must not stop the deploy.
+export function parsePosition(text, label) {
+  if (!text.trim()) return undefined;
+  const match = text.trim().match(/^(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)$/);
+  const [lat, lng] = match ? [Number(match[1]), Number(match[2])] : [];
+  if (match && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng };
+  console.warn(`Warning: ${label}: position "${text}" must look like "22.99727, 120.2027". Left off the map.`);
+  return undefined;
+}
+
 // Notion returns empty strings for empty fields; the app expects those keys to be absent.
 const omitEmpty = (object) => Object.fromEntries(Object.entries(object).filter(([, value]) => value !== "" && value !== undefined));
 
@@ -77,6 +87,7 @@ function transformPlanItem(page, date) {
     text: readRichText(page, "Text"),
     textParts: readLinkedParts(page, "Text"),
     notes: parseNotes(readRichText(page, "Notes")),
+    position: parsePosition(readRichText(page, "Position"), describePage(page)),
     links: linkUrl ? [{ label: readRichText(page, "Link label") || defaultLinkLabel(linkUrl), url: linkUrl }] : undefined,
   });
 }
@@ -121,7 +132,7 @@ export function buildTripFromNotion(base, dayPages, itemPages, ticketPages) {
       throw new Error(`Day ${date}: country "${country}" is not defined in trip-base.json (known: ${Object.keys(base.countries).join(", ")}).`);
     }
     const stayName = readRichText(page, "Stay");
-    const stay = stayName ? omitEmpty({ name: stayName, maps: readUrl(page, "Stay link") }) : undefined;
+    const stay = stayName ? omitEmpty({ name: stayName, maps: readUrl(page, "Stay link"), position: parsePosition(readRichText(page, "Stay position"), `Stay of ${describePage(page)}`) }) : undefined;
     return {
       pageId: page.id,
       day: omitEmpty({ date, country, place: readRichText(page, "Place"), title: readTitle(page, "Name"), color: readRichText(page, "Color"), line: readRichText(page, "Line"), stay }),

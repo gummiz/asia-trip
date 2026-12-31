@@ -36,6 +36,12 @@ The page shows the recommendation first: one line per stop, details on tap. The 
 
 On the current day the stop that has started is marked "Now" and opened, the following one "Next", and finished stops fold into "Earlier". The start comes from the first clock time in `Time`, or from words such as Morning, Sunset or Evening; "until 21:00" is read as an end. Open tasks stay visible. A travel day ends at 04:00.
 
+## Day map
+
+"Map" in the day header opens a simplified line map: the stops of the plan in order, with their times, joined in the day colour. North is up, but long gaps are shortened and close stops pushed apart. A jump of more than 40 km starts a new drawing. "Show ideas" adds the stops from "If you have time" as letters.
+
+It reads `Position` of a plan item and `Stay position` of a day, both as `latitude, longitude`. Stops without a position are listed below the map. Nothing is loaded from a map service, so it works offline.
+
 ## Notes
 
 The `Notes` column of a plan item shows as a line with an icon in the opened stop. One note per line, `Kind: text`. Kinds: `Touristy` (camera), `Meat` (drumstick), `Good to know` (i). A line without a known kind becomes a "Good to know" note.

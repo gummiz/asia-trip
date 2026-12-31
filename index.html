@@ -123,6 +123,37 @@ details[open] > summary > .plus::after { display: none; }
 .drawers .stop, .alternatives .stop { border-bottom-width: 1px; }
 .drawers .stop:last-child { border-bottom: 0; }
 
+/* Day map: a full-screen sheet with the stops of the day as a simplified line map */
+.map-button { display: inline-flex; align-items: center; gap: 0.5rem; justify-self: start; min-height: 44px; margin-top: 0.4rem; padding: 0 1rem 0 0.75rem; font-weight: 700; background: transparent; border: 2px solid var(--ink); border-radius: 0; }
+.map-button svg { width: 20px; height: 20px; }
+html:has(.map-sheet[open]) { overflow: hidden; }
+.map-sheet { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; color: var(--ink); background: var(--ground); overscroll-behavior: contain; }
+.map-title { flex: 1; min-width: 0; align-self: center; padding-left: 44px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.9rem; font-weight: 700; letter-spacing: 0.04em; text-align: center; }
+.map-sheet .page { padding-bottom: 3rem; }
+.map-panel { display: block; width: 100%; max-width: 27rem; margin: 0.75rem auto 0; }
+.map-line { fill: none; stroke: var(--day); stroke-width: 8; stroke-linejoin: round; stroke-linecap: round; }
+.map-line.is-past { stroke: color-mix(in srgb, var(--day) 30%, var(--ground)); }
+.map-node { fill: var(--paper); stroke: var(--ink); stroke-width: 3; }
+.map-node.is-past, .map-node.is-idea { fill: var(--ground); stroke: var(--muted); stroke-width: 2; }
+.map-node.is-now { fill: var(--ink); }
+.map-number { font-size: 14px; font-weight: 800; text-anchor: middle; fill: var(--ink); }
+.map-number.is-past, .map-number.is-idea { fill: var(--muted); }
+.map-number.is-now { fill: var(--ground); }
+.map-time { font-size: 12px; font-weight: 700; text-anchor: middle; fill: var(--ink); stroke: var(--ground); stroke-width: 4; stroke-linejoin: round; paint-order: stroke; font-variant-numeric: tabular-nums; }
+.map-time.is-past { fill: var(--muted); }
+.map-home { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+.map-jump { margin: 0.75rem 0 0; text-align: center; font-weight: 700; }
+.map-caption { margin: 0.75rem 0 1rem; font-size: 0.85rem; }
+.map-list { border-top: 2px solid var(--ink); }
+.map-list li { display: grid; grid-template-columns: 28px 4.7rem minmax(0, 1fr); gap: 0.6rem; align-items: center; min-height: 48px; padding: 0.4rem 0; border-bottom: 2px solid var(--ink); }
+.map-key { display: grid; place-items: center; width: 28px; height: 28px; font-size: 0.875rem; font-weight: 800; background: var(--paper); border: 3px solid var(--ink); }
+.map-key svg { width: 18px; height: 18px; }
+.map-key.is-past, .map-key.is-idea { color: var(--muted); background: transparent; border: 2px solid var(--muted); }
+.map-key.is-now { color: var(--ground); background: var(--ink); }
+.map-name { font-weight: 700; line-height: 1.3; }
+.map-name a { display: inline-block; padding: 0.35rem 0; }
+.map-distance { display: block; font-size: 0.85rem; font-weight: 400; color: var(--muted); }
+
 /* Ticket */
 .ticket { padding: 1rem; background: var(--paper); border: 3px solid var(--ink); }
 .leg { display: flex; align-items: baseline; flex-wrap: nowrap; gap: 1rem; padding: 0.25rem 0; }
@@ -562,6 +593,214 @@ function renderPlan(items, nowMinutes) {
   return nodes;
 }
 
+/* ---------- Day map ---------- */
+
+const MAP_WIDTH = 340;
+const MAP_MARGIN = { x: 26, top: 20, bottom: 36 }; // room for half a node and the time below it
+const NODE_SIZE = 28;
+const NODE_SPACING = { x: 48, y: 50 }; // a node with its time label needs this much space
+const NEW_PANEL_KM = 40; // a longer jump, like the train to the next city, starts a new drawing
+const HOME_PATH = "M-7 0 0-7 7 0M-5-1.5V7H5V-1.5";
+
+const svgEl = (tag, attrs = {}, text) => {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+
+function kilometresBetween(a, b) {
+  const kmPerDegree = 111.2;
+  const eastWest = (a.lng - b.lng) * kmPerDegree * Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180);
+  return Math.hypot((a.lat - b.lat) * kmPerDegree, eastWest);
+}
+
+function formatDistance(km) {
+  if (km < 0.95) return `${Math.max(1, Math.round(km * 10)) * 100} m`;
+  return km < 10 ? `${km.toFixed(1)} km` : `${Math.round(km)} km`;
+}
+
+// Cuts long gaps short, so one far stop does not squeeze all the others into a corner. Order and direction stay true.
+function compressAxis(values) {
+  const sorted = [...new Set(values)].sort((a, b) => a - b);
+  const gaps = sorted.slice(1).map((value, index) => value - sorted[index]);
+  const longestGap = 2.5 * ([...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 2)] || 1);
+  const placed = new Map([[sorted[0], 0]]);
+  gaps.forEach((gap, index) => placed.set(sorted[index + 1], placed.get(sorted[index]) + Math.min(gap, longestGap)));
+  const span = placed.get(sorted.at(-1));
+  return values.map((value) => (span ? placed.get(value) / span : 0.5));
+}
+
+function layoutPanel(points) {
+  const height = points.length === 1 ? 72 : Math.min(480, 130 + points.length * 26);
+  const area = { left: MAP_MARGIN.x, right: MAP_WIDTH - MAP_MARGIN.x, top: MAP_MARGIN.top, bottom: height - MAP_MARGIN.bottom };
+  const xs = compressAxis(points.map((point) => point.position.lng));
+  const ys = compressAxis(points.map((point) => -point.position.lat));
+  points.forEach((point, index) => {
+    point.x = area.left + xs[index] * (area.right - area.left);
+    point.y = area.top + ys[index] * (area.bottom - area.top);
+  });
+  // Neighbours push each other apart along the shorter way until every node and its time is readable.
+  for (let round = 0; round < 400; round++) {
+    let moved = false;
+    for (let i = 0; i < points.length; i++) {
+      for (let j = i + 1; j < points.length; j++) {
+        const [a, b] = [points[i], points[j]];
+        const overlapX = NODE_SPACING.x - Math.abs(a.x - b.x);
+        const overlapY = NODE_SPACING.y - Math.abs(a.y - b.y);
+        if (overlapX <= 0.5 || overlapY <= 0.5) continue;
+        moved = true;
+        const axis = overlapX < overlapY ? "x" : "y";
+        const push = (Math.min(overlapX, overlapY) / 2) * (a[axis] <= b[axis] ? 1 : -1);
+        a[axis] -= push;
+        b[axis] += push;
+      }
+    }
+    for (const point of points) {
+      point.x = Math.min(area.right, Math.max(area.left, point.x));
+      point.y = Math.min(area.bottom, Math.max(area.top, point.y));
+    }
+    if (!moved) break;
+  }
+  return height;
+}
+
+// Metro-style: first diagonal, then straight.
+function linePath(from, to) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const diagonal = Math.min(Math.abs(dx), Math.abs(dy));
+  return `M${from.x} ${from.y}L${from.x + Math.sign(dx) * diagonal} ${from.y + Math.sign(dy) * diagonal}L${to.x} ${to.y}`;
+}
+
+function renderPanel(points) {
+  const height = layoutPanel(points);
+  const svg = svgEl("svg", { class: "map-panel", viewBox: `0 0 ${MAP_WIDTH} ${height}`, "aria-hidden": "true" }); // the list below says the same in text
+  const onLine = points.filter((point) => point.kind === "stop");
+  // Legs already travelled fade and go first, so the way ahead lies on top.
+  const legs = onLine.slice(1).map((point, index) => ({ from: onLine[index], to: point, isDone: point.state !== "" }));
+  for (const leg of [...legs].sort((a, b) => b.isDone - a.isDone)) svg.append(svgEl("path", { class: `map-line ${leg.isDone ? "is-past" : ""}`, d: linePath(leg.from, leg.to) }));
+  // The current stop comes last so nothing covers it.
+  for (const point of [...points].sort((a, b) => (a.state === "is-now") - (b.state === "is-now"))) {
+    svg.append(svgEl("rect", { class: `map-node ${point.state}`, x: point.x - NODE_SIZE / 2, y: point.y - NODE_SIZE / 2, width: NODE_SIZE, height: NODE_SIZE }));
+    if (point.kind === "stay") svg.append(svgEl("path", { class: "map-home", d: HOME_PATH, transform: `translate(${point.x} ${point.y})` }));
+    else svg.append(svgEl("text", { class: `map-number ${point.state}`, x: point.x, y: point.y + 5 }, point.key));
+    if (/^\d{1,2}:\d{2}$/.test(point.time)) svg.append(svgEl("text", { class: `map-time ${point.state}`, x: point.x, y: point.y + NODE_SIZE / 2 + 14 }, point.time));
+  }
+  return svg;
+}
+
+const isMapsUrl = (url) => (url || "").startsWith("https://www.google.com/maps/");
+const mapsUrlOf = (item) => [...(item.links || []), ...(item.textParts || [])].map((entry) => entry.url).find(isMapsUrl);
+
+function mapPointsOf(day, nowMinutes) {
+  const { stops, ideas, onlyIdeas } = arrangeDay(day.items);
+  const currentIndex = nowMinutes !== undefined && !onlyIdeas ? currentStopIndex(stops, nowMinutes) : -1;
+  const stopPoints = stops
+    .map((item, index) => ({ kind: "stop", item, position: item.position, title: item.title, time: shortTime(item), url: mapsUrlOf(item), state: index < currentIndex ? "is-past" : index === currentIndex ? "is-now" : "" }))
+    .filter((point) => point.position)
+    .map((point, index) => ({ ...point, key: String(index + 1) }));
+  const ideaPoints = ideas
+    .filter((item) => item.position)
+    .map((item, index) => ({ kind: "idea", item, position: item.position, title: item.title, time: shortTime(item), url: mapsUrlOf(item), state: "is-idea", key: String.fromCharCode(65 + index) }));
+  const stayPoint = day.stay?.position && { kind: "stay", position: day.stay.position, title: day.stay.name, time: "", url: day.stay.maps, state: "" };
+  const missing = stops.filter((item) => !item.position && item.type !== "ticket").map((item) => item.title);
+  return { stopPoints, ideaPoints, stayPoint, missing };
+}
+
+function splitIntoPanels(stopPoints, otherPoints) {
+  const panels = [];
+  for (const point of stopPoints) {
+    const previous = panels.at(-1)?.at(-1);
+    if (previous && kilometresBetween(previous.position, point.position) <= NEW_PANEL_KM) panels.at(-1).push(point);
+    else panels.push([point]);
+  }
+  for (const point of otherPoints) {
+    // Later panels first: the stay belongs to where the day ends.
+    const home = [...panels].reverse().find((panel) => panel.some((other) => kilometresBetween(other.position, point.position) <= NEW_PANEL_KM));
+    if (home) home.push(point);
+    else panels.push([point]);
+  }
+  return panels;
+}
+
+function renderMapEntry(point, previous) {
+  const key = el("span", { className: `map-key ${point.state}`, text: point.key || "" });
+  if (point.kind === "stay") {
+    const icon = svgEl("svg", { viewBox: "-9 -9 18 18", "aria-hidden": "true" });
+    icon.append(svgEl("path", { class: "map-home", d: HOME_PATH }));
+    key.append(icon);
+  }
+  return el("li", {}, key,
+    el("span", { className: "stop-time", text: point.kind === "stay" ? "Stay" : point.time }),
+    el("span", { className: "map-name" },
+      (point.url && safeLink(point.title, point.url)) || point.title,
+      previous && el("span", { className: "map-distance", text: `${formatDistance(kilometresBetween(previous.position, point.position))} from ${previous.key}` })));
+}
+
+function renderMapContent(day, nowMinutes, showIdeas) {
+  const { stopPoints, ideaPoints, stayPoint, missing } = mapPointsOf(day, nowMinutes);
+  const panels = splitIntoPanels(stopPoints, [stayPoint, ...(showIdeas ? ideaPoints : [])].filter(Boolean));
+  const nodes = [];
+  panels.forEach((panel, index) => {
+    const before = panels[index - 1];
+    const lastBefore = before && (before.filter((point) => point.kind === "stop").at(-1) || before[0]);
+    if (lastBefore) nodes.push(el("p", { className: "map-jump", text: `${panel[0].kind === "stop" ? "↓ " : ""}${formatDistance(kilometresBetween(lastBefore.position, panel[0].position))}${panel[0].kind === "stop" ? "" : " away"}` }));
+    nodes.push(renderPanel(panel));
+  });
+  nodes.push(el("p", { className: "map-caption muted", text: "Simplified, north is up, not to scale. Distances are straight lines. Tap a name for Google Maps." }));
+  nodes.push(el("ol", { className: "map-list" },
+    ...stopPoints.map((point, index) => renderMapEntry(point, stopPoints[index - 1])),
+    stayPoint && renderMapEntry(stayPoint)));
+  if (showIdeas && ideaPoints.length) nodes.push(el("h3", { className: "part", text: "If you have time" }), el("ol", { className: "map-list" }, ...ideaPoints.map((point) => renderMapEntry(point))));
+  if (missing.length) nodes.push(el("p", { className: "map-caption muted", text: `Not on the map: ${missing.join(", ")}` }));
+  return nodes;
+}
+
+function openMap(day, nowMinutes) {
+  const color = day.color || INK;
+  const { stopPoints, ideaPoints } = mapPointsOf(day, nowMinutes);
+  let showIdeas = stopPoints.length < 2;
+
+  const close = el("button", { className: "strip-icon", attrs: { type: "button", "aria-label": "Close map" } });
+  const cross = svgEl("svg", { viewBox: "0 0 20 20", "aria-hidden": "true" });
+  cross.append(svgEl("path", { d: "M4 4l12 12M16 4 4 16", stroke: "currentColor", "stroke-width": "2.5", fill: "none" }));
+  close.append(cross);
+  const titleId = nextId("map-title");
+  const bar = el("header", { className: "strip" }, el("h2", { className: "map-title", text: `Map · ${formatShortDate(day.date)}`, attrs: { id: titleId } }), close);
+  bar.style.background = color;
+  bar.style.color = readableTextColorOn(color);
+
+  const body = el("div");
+  const toggle = ideaPoints.length > 0 && stopPoints.length > 0 && el("button", { className: "map-button", attrs: { type: "button" } });
+  const draw = () => {
+    body.replaceChildren(...renderMapContent(day, nowMinutes, showIdeas));
+    if (toggle) toggle.textContent = showIdeas ? "Hide ideas" : `Show ideas (${ideaPoints.length})`;
+  };
+  if (toggle) {
+    toggle.style.paddingLeft = "1rem";
+    toggle.addEventListener("click", () => { showIdeas = !showIdeas; draw(); });
+  }
+  draw();
+
+  const sheet = el("dialog", { className: "map-sheet", attrs: { "aria-labelledby": titleId } }, bar, el("div", { className: "page" }, toggle, body));
+  sheet.style.setProperty("--day", color);
+  close.addEventListener("click", () => sheet.close());
+  sheet.addEventListener("close", () => sheet.remove());
+  document.body.append(sheet);
+  sheet.showModal();
+}
+
+function renderMapButton(day, nowMinutes) {
+  const { stopPoints, ideaPoints, stayPoint } = mapPointsOf(day, nowMinutes);
+  if (stopPoints.length + ideaPoints.length === 0 || stopPoints.length + ideaPoints.length + (stayPoint ? 1 : 0) < 2) return null;
+  const icon = svgEl("svg", { viewBox: "0 0 20 20", "aria-hidden": "true" });
+  icon.append(svgEl("path", { d: "M5 15V9l5-4h5M2.5 12.5h5v5h-5zM12.5 2.5h5v5h-5z", stroke: "currentColor", "stroke-width": "2", fill: "none" }));
+  const button = el("button", { className: "map-button", attrs: { type: "button" } }, icon, "Map");
+  button.addEventListener("click", () => openMap(day, nowMinutes));
+  return button;
+}
+
 /* ---------- Forecast (Open-Meteo, no key; only the place name is sent) ---------- */
 
 const FORECAST_MAX_AGE_MS = 60 * 60 * 1000;
@@ -660,6 +899,7 @@ function renderBand(day, { label, nowMinutes } = {}) {
       subline && el("p", { text: subline }),
       renderForecast(day),
       day.stay && el("p", { className: "band-stay" }, "Stay: ", safeLink(day.stay.name, day.stay.maps) || day.stay.name),
+      renderMapButton(day, nowMinutes),
     ),
   );
 
